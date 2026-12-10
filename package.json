@@ -5,7 +5,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node tests/alpha-test.js && node tests/onboarding-test.js",
+    "test": "node tests/alpha-test.js && node tests/onboarding-test.js && node tests/lifecycle-test.js && node tests/isolation-test.js",
     "build:win": "electron-builder --win nsis --publish never"
   },
   "repository": {

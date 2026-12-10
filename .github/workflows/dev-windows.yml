@@ -1,0 +1,38 @@
+name: Argon Dev Windows validation
+on:
+  push:
+    branches: ["dev/v0.6.2"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.repository == 'Yatharth-Patel2005/ARGON_browser'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Verify installer artifact
+        shell: pwsh
+        run: |
+          $file = Get-Item dist/ArgonDev-Setup-0.6.2-dev.1.exe
+          Get-FileHash $file.FullName -Algorithm SHA256 | Format-List | Out-File dist/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArgonDev-Windows
+          path: |
+            dist/ArgonDev-Setup-*.exe
+            dist/SHA256.txt
+          if-no-files-found: error
+          retention-days: 7
