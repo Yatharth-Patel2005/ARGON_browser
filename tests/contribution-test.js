@@ -60,3 +60,13 @@ assert.equal(ctx.isAdBlockPaused({ url: "https://example.com/page" }), true);
 assert.equal(ctx.isAdBlockPaused({ url: "https://other.example.com/page" }), false);
 assert.equal(ctx.isAdBlockPaused(null), false);
 console.log("Site CSS origin boundaries and Shield pause checks passed");
+
+const menu = { offsetWidth: 315, offsetHeight: 220, style: {}, replaceChildren() {}, querySelector() {} };
+const menuContext = vm.createContext({
+  $: () => menu, window: { innerWidth: 900, innerHeight: 600 }, syncOverlayVisibility() {}
+});
+vm.runInContext(extract(chrome, "function showCtxMenu(", "function hideCtxMenu("), menuContext);
+menuContext.showCtxMenu(880, 590, []);
+assert.equal(menu.style.left, "585px");
+assert.equal(menu.style.top, "380px");
+console.log("Wide context menus remain inside the viewport");

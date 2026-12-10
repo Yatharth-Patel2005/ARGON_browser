@@ -225,7 +225,8 @@ function showCtxMenu(x, y, entries) {
   m.hidden = false;
   syncOverlayVisibility();
   m.querySelector("button")?.focus({ preventScroll: true });
-  m.style.left = Math.min(x, window.innerWidth - 220) + "px";
+  m.style.left = "0px";
+  m.style.left = Math.max(0, Math.min(x, window.innerWidth - m.offsetWidth)) + "px";
   m.style.top = Math.max(0, Math.min(y, window.innerHeight - m.offsetHeight)) + "px";
 }
 function hideCtxMenu() {
