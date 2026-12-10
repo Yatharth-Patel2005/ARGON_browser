@@ -21,6 +21,7 @@ let items = [];
 let ntSuggestItems = [];
 let ntSel = -1;
 let ntSuggestTimer = 0;
+let ntRequest = 0;
 let isolated = false;
 let chosenColor = "#3b82f6";
 let editingSpaceId = null;
@@ -779,34 +780,44 @@ function paintNtSuggest() {
   if (!ntSuggestItems.length) { box.hidden = true; return; }
   box.hidden = false;
   box.replaceChildren(...ntSuggestItems.map((it, i) => {
-    const r = mk("div", "nt-srow" + (i === ntSel ? " sel" : ""));
+    const r = mk("button", "nt-srow" + (i === ntSel ? " sel" : ""));
     r.append(mk("span", "", it.label), mk("span", "sub", it.sub || ""));
-    r.onmousedown = e => { e.preventDefault(); executeNtSuggestion(it); };
+    r.type = "button";
+    r.onmousedown = e => e.preventDefault();
+    r.onclick = () => executeNtSuggestion(it);
     return r;
   }));
 }
 function executeNtSuggestion(it) {
+  ++ntRequest; clearTimeout(ntSuggestTimer); ntSuggestItems = []; ntSel = -1;
   $("ntSuggest").hidden = true;
   if (it.kind === "cmd") { runBarCommand(it.id); return; }
   const url = it.url || resolveUrl(it.query || it.label);
   if (url && ST.activeTabId) window.argon.navigateTab(ST.activeTabId, url);
 }
 $("ntInput").oninput = () => {
-  const q = $("ntInput").value.trim(); ntSel = -1; clearTimeout(ntSuggestTimer);
+  const q = $("ntInput").value.trim(); const request = ++ntRequest; const tabId = ST?.activeTabId; ntSel = -1; clearTimeout(ntSuggestTimer); ntSuggestItems = []; $("ntSuggest").hidden = true;
   if (!q) { ntSuggestItems = []; $("ntSuggest").hidden = true; return; }
-  ntSuggestTimer = setTimeout(async () => { ntSuggestItems = await window.argon.suggest(q); paintNtSuggest(); }, 130);
+  ntSuggestTimer = setTimeout(async () => {
+    try {
+      const results = await window.argon.suggest(q);
+      if (request !== ntRequest || ST?.activeTabId !== tabId || $("ntInput").value.trim() !== q || $("newtabView").hidden) return;
+      ntSuggestItems = results; paintNtSuggest();
+    } catch (err) { /* keep manual search available */ }
+  }, 130);
 };
 $("ntInput").onkeydown = e => {
   if (e.key === "ArrowDown" && ntSuggestItems.length) { e.preventDefault(); ntSel = (ntSel + 1) % ntSuggestItems.length; paintNtSuggest(); }
   else if (e.key === "ArrowUp" && ntSuggestItems.length) { e.preventDefault(); ntSel = ntSel <= 0 ? ntSuggestItems.length - 1 : ntSel - 1; paintNtSuggest(); }
-  else if (e.key === "Escape") $("ntSuggest").hidden = true;
+  else if (e.key === "Escape") { ++ntRequest; clearTimeout(ntSuggestTimer); ntSuggestItems = []; ntSel = -1; $("ntSuggest").hidden = true; }
   else if (e.key === "Enter") {
+    e.preventDefault(); ++ntRequest; clearTimeout(ntSuggestTimer);
     if (ntSel >= 0 && ntSuggestItems[ntSel]) executeNtSuggestion(ntSuggestItems[ntSel]);
     else {
       const q = $("ntInput").value.trim();
       if (q.startsWith(">") && ntSuggestItems[0]) { executeNtSuggestion(ntSuggestItems[0]); return; }
       const url = resolveUrl(q);
-      if (url && ST.activeTabId) window.argon.navigateTab(ST.activeTabId, url);
+      if (url && ST.activeTabId) { ntSuggestItems = []; $("ntSuggest").hidden = true; window.argon.navigateTab(ST.activeTabId, url); }
     }
   }
 };
