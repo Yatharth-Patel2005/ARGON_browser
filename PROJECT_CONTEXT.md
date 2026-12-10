@@ -17,7 +17,7 @@ Last updated: 2026-12-10 (IST)
 - Preserve features and design; prioritize security, stability, performance and code quality. Keep focused commits and documented evidence.
 - Do not publish unverified or sensitive vulnerability details in this public fork; keep sensitive findings private until coordinated disclosure.
 - No claims of fixes or performance gains without reproducible tests. Record OS, versions, workload, measurement method and limitations.
-- Work one phase at a time. Stop after each phase and wait for approval. Minimize repeated scans/builds; escalate complex blockers.
+- Work phases sequentially. Yatharth authorized all remaining phases on 2026-12-10; no intermediate approval required. Explicit permission is still required for PR submission or merging. Minimize repeated scans/builds; escalate complex blockers.
 
 ## Phase roadmap
 1. Independent fork and development branch (setup).
@@ -32,4 +32,7 @@ Last updated: 2026-12-10 (IST)
 - AUDIT_SUMMARY.md records public-safe findings; private audit report provides detailed evidence and test plan. No runtime results are claimed. Establish independent identity and disposable profile before launching any build.
 
 ## Session handoff
-Read PROGRESS.md first before continuing. Do not skip phase approval gates.
+Read PROGRESS.md first before continuing. No intermediate phase approval is needed; never submit or merge a PR without explicit approval.
+
+## Remaining-phase authorization and work branch
+- User authorized phases 3–6 without intermediate approval on 2026-12-10. Working release branch: dev/v0.6.2 (exact v0.6.2 tag). All writes are exclusively to contributor fork. PR-ready branches use tag as base, not unrelated main. No release publication or PR submission authorized.
