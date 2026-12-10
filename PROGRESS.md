@@ -37,3 +37,14 @@ Phases 3–6 authorized without intermediate approvals on 2026-12-10. Release-sp
 - [x] Three isolated candidate branches, each one commit ahead of tag: fix/onboarding-v0.6.2, fix/tab-lifecycle-v0.6.2, perf/cosmetic-scan-v0.6.2. PR_DRAFTS.md prepared, no PR opened.
 - [x] CONTRIBUTION_REPORT.md and BENCHMARK_PLAN.md on release branch.
 - [ ] Windows 11 native input, installation/uninstallation, simultaneous profile isolation, browsing regression and full performance comparison not performed. Use disposable VM; avoid credentials and untrusted browsing until engine and security remediation verified.
+
+## 2026-12-10 — Seven upstream issues and contributions
+- User explicitly authorized submitting pull requests, not merging. All work remains in fork; upstream source unchanged.
+- Draft PR #8 search suggestion click: https://github.com/Jaimintrv21/ARGON_browser/pull/8
+- Draft PR #9 candidates for all seven issues: https://github.com/Jaimintrv21/ARGON_browser/pull/9 (downloads, history, recently closed tabs, search customization, zoom, private sessions, HTTPS-first). Issues remain open; full acceptance criteria not verified.
+- Draft PR #10 onboarding: https://github.com/Jaimintrv21/ARGON_browser/pull/10
+- Draft PR #11 lifecycle: https://github.com/Jaimintrv21/ARGON_browser/pull/11
+- Draft PR #12 cosmetic scanning: https://github.com/Jaimintrv21/ARGON_browser/pull/12
+- All five are drafts; none merged. Main-based branches adapted separately because v0.6.2 and main histories are unrelated. #9 includes search fix and overlaps #8; coordinate review before merging.
+- Integrated all seven candidates into fork dev/v0.6.2; 9 baseline tests and 5 supplemental suites passed. Windows CI build succeeded: https://github.com/Yatharth-Patel2005/ARGON_browser/actions/runs/48579676088 ; artifact ArgonDev-Windows ID 16420774322, 85,725,925 bytes.
+- Pending: Windows mouse input, native download actions and retry, restart persistence, real TLS behavior, private cookie/session isolation, complete closed-window/navigation-history restoration, regression tests and comparative benchmarks. Unsupported engine/security advisory remediation still outstanding. Experimental use only.
