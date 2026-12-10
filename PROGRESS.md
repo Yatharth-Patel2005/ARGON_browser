@@ -13,3 +13,11 @@ Validation branch: fix/private-session-hardening. Base: dev/v0.6.2 at 2f3ee70, p
 Run Windows 11 validation for permissions, typed and palette searches, private tabs and downloads, menu input across layouts, closed-tab restoration, zoom persistence, ChatGPT interactions, renderer recovery and freezes, and taskbar icon behavior. Compare fresh and in-place installer upgrades and verify existing Argon Dev data survives. The development installer is unsigned.
 
 Compare Windows startup time, CPU and memory on the same hardware before drawing performance conclusions. Review the existing draft PRs before proposing upstream changes. The sidebar appearance, blocking improvements, profiles and session restoration, and advanced ecosystem work remain on the roadmap.
+
+## Sidebar and workflow branch
+
+`feat/sidebar-workflows` refines the three existing sidebar appearances. Windows desktop sampling uses native acrylic in both clear modes, with separate sidebar tints and highlights. The solid mode uses an opaque surface. Desktop blending, light/dark readability, folded rail and the right sidebar still need visual testing on Windows.
+
+Custom CSS is editable in Page Tools or through the address bar command. It is saved locally per HTTP(S) origin and applies to regular tabs only. To remove it, save the editor empty.
+
+Network filters resolve request tabs by web-contents ID. The existing per-site Shield pause now also covers popup filtering. This change has no measured performance result or new filter-list coverage. Profiles, automatic closing and the advanced integrations are pending.

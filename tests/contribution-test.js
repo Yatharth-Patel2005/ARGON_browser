@@ -47,3 +47,16 @@ assert.equal(ctx.nextZoomFactor(1.5, -0.1), 1.25);
 assert.equal(ctx.nextZoomFactor(1.25, 0), 1);
 assert.equal(ctx.nextZoomFactor(3, 0.1), 3);
 console.log("Standard zoom steps, 125% zoom and 100% reset checks passed");
+
+vm.runInContext(extract(main, "function styleOrigin(", "function syncSiteStyle("), ctx);
+assert.equal(ctx.styleOrigin("https://example.com:8443/path"), "https://example.com:8443");
+assert.equal(ctx.styleOrigin("http://example.com/path"), "http://example.com");
+assert.equal(ctx.styleOrigin("file:///home/example.html"), null);
+assert.equal(ctx.styleOrigin("argon://newtab"), null);
+
+ctx.state.adBlockPausedSites = ["example.com"];
+vm.runInContext(extract(main, "function isAdBlockPaused(", "function configureSession("), ctx);
+assert.equal(ctx.isAdBlockPaused({ url: "https://example.com/page" }), true);
+assert.equal(ctx.isAdBlockPaused({ url: "https://other.example.com/page" }), false);
+assert.equal(ctx.isAdBlockPaused(null), false);
+console.log("Site CSS origin boundaries and Shield pause checks passed");

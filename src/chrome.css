@@ -163,22 +163,22 @@ body[data-reduce-motion="true"] * {
    1. Liquid Glass  2. Clean Translucent  3. Solid Color
    ========================================================================== */
 
-/* Mode A: Liquid Glass — Apple-inspired glassmorphism, wallpaper visible, specular rim & depth */
-body[data-glass="liquid"] .app-root {
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.13) 0%, rgba(225, 238, 255, 0.05) 45%, rgba(10, 14, 22, 0.22) 100%);
-  backdrop-filter: blur(26px) saturate(160%);
-}
-body[data-theme="light"][data-glass="liquid"] .app-root {
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.68) 0%, rgba(238, 245, 255, 0.44) 100%);
-  backdrop-filter: blur(26px) saturate(160%);
+/* Native window material supplies the desktop blur. Keep effects on the sidebar. */
+body[data-glass="liquid"] .app-root,
+body[data-glass="translucent"] .app-root {
+  background: transparent;
 }
 body[data-glass="liquid"] .chrome {
-  border-right: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  background:
+    radial-gradient(ellipse at top left, rgba(213, 247, 255, .22), transparent 47%),
+    linear-gradient(155deg, rgba(245, 253, 255, .13), rgba(12, 17, 29, .28) 62%);
+  border: 1px solid rgba(225, 244, 255, .23);
+  border-radius: 18px;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .44), inset 0 -1px 0 rgba(255, 255, 255, .12);
 }
 body[data-theme="light"][data-glass="liquid"] .chrome {
-  border-right: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .78), rgba(236, 243, 251, .53));
+  border-color: rgba(255, 255, 255, .78);
 }
 body[data-glass="liquid"] .liquid {
   background: var(--liquid-pill);
@@ -203,13 +203,14 @@ body[data-theme="light"][data-glass="liquid"] .foot-dock {
 }
 
 /* Mode B: Clean Translucent — Minimal translucent glass, subtle blur, no reflections/gradients */
-body[data-glass="translucent"] .app-root {
-  background: rgba(16, 17, 20, 0.56);
-  backdrop-filter: blur(18px) saturate(120%);
+body[data-glass="translucent"] .chrome {
+  background: rgba(16, 17, 20, .48);
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 14px;
 }
-body[data-theme="light"][data-glass="translucent"] .app-root {
-  background: rgba(245, 246, 248, 0.64);
-  backdrop-filter: blur(18px) saturate(120%);
+body[data-theme="light"][data-glass="translucent"] .chrome {
+  background: rgba(245, 246, 248, .65);
+  border-color: rgba(255, 255, 255, .54);
 }
 body[data-glass="translucent"] .liquid {
   background: var(--tab-active);
@@ -219,7 +220,10 @@ body[data-glass="translucent"] .liquid {
 /* Mode C: Solid Color — Fully opaque dark or light surface (or chosen solid color), zero blur */
 body[data-glass="solid"] .app-root {
   background: var(--solid-bg, var(--chrome-bg));
-  backdrop-filter: none;
+}
+body[data-glass="solid"] .chrome {
+  border: 1px solid var(--chrome-border);
+  border-radius: 14px;
 }
 body[data-glass="solid"] .liquid {
   background: var(--tab-active);
@@ -633,3 +637,16 @@ body[data-rounded-card="false"] .page-card { border-radius: 0; border: none; }
 .backdrop.open, .backdrop.open .card, .backdrop.open button, .backdrop.open input { -webkit-app-region: no-drag; }
 .panel-body .prow { flex-wrap: wrap; }
 .panel-body .prow .field { min-width: 100px; flex:1; }
+
+.site-css-editor {
+  display: block;
+  width: 100%;
+  min-height: 12rem;
+  resize: vertical;
+  padding: 10px;
+  color: var(--text-primary);
+  background: var(--subcard-bg);
+  border: 1px solid var(--chrome-border);
+  border-radius: 8px;
+  font: 13px/1.6 Consolas, monospace;
+}

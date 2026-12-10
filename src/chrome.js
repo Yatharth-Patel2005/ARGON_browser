@@ -144,6 +144,7 @@ function runBarCommand(cmdId) {
   else if (cmdId === "store") window.argon.openChromeWebStore();
   else if (cmdId === "private") window.argon.createTab("argon://newtab", { active: true, isPrivate: true });
   else if (cmdId === "devtools") window.argon.openDevTools();
+  else if (cmdId === "siteStyle") openDrawer("siteStyle");
   else if (cmdId === "settings") window.argon.createTab("argon://settings", { active: true });
 }
 
@@ -732,6 +733,7 @@ $("toolsBtn").onclick = e => {
     { label: "New Private Tab (Ctrl+Shift+N)", run: () => runBarCommand("private") },
     { label: "New Regular Tab", run: () => window.argon.createTab("argon://newtab", { active: true, isPrivate: false }) },
     { label: "Recently closed tabs", run: () => openDrawer("closed") },
+    { label: "Custom CSS for this site", run: () => openDrawer("siteStyle") },
     { label: "Site zoom settings", run: () => openDrawer("zoom") },
     { label: "Search providers and shortcuts", run: () => openDrawer("searchConfig") },
     { label: "History (Ctrl+H)", run: () => openDrawer("history") },
@@ -1345,6 +1347,38 @@ function openDrawer(kind) {
       $("panelTitle").textContent="Recently closed"; act.hidden=false; act.textContent="Clear";
       act.onclick=async()=>{await window.argon.clearClosed();closeModals();};
       body.replaceChildren(...(ST.closedStack||[]).map((t,i)=>{const b=mk("button","chip-btn",t.title||t.url);b.title=t.url;b.onclick=()=>{closeModals();window.argon.reopenClosed(i);};return b;}));
+    } else if (kind === "siteStyle") {
+      $("panelTitle").textContent = "Custom CSS for this site";
+      const tab = ST.tabs.find(t => t.id === ST.activeTabId);
+      if (!tab || tab.isPrivate || !/^https?:/i.test(tab.url)) {
+        body.replaceChildren(mk("p", "", "Open a website in a regular tab to edit its CSS."));
+        return;
+      }
+      const editor = mk("textarea", "site-css-editor");
+      editor.setAttribute("aria-label", "CSS for " + new URL(tab.url).origin);
+      editor.maxLength = 32768;
+      editor.spellcheck = false;
+      editor.disabled = true;
+      const save = mk("button", "chip-btn", "Save CSS");
+      save.disabled = true;
+      const status = mk("p", "");
+      status.setAttribute("role", "status");
+      body.replaceChildren(mk("p", "", new URL(tab.url).origin), editor, save, status);
+      window.argon.siteStyle(tab.url).then(css => {
+        if (css === null) return;
+        editor.value = css;
+        editor.disabled = save.disabled = false;
+        editor.focus();
+      });
+      save.onclick = async () => {
+        save.disabled = true;
+        try {
+          const result = await window.argon.siteStyle(tab.url, editor.value);
+          status.textContent = result === null ? "Could not save CSS for this site." : "Saved. Clear the editor and save to remove the CSS.";
+        } finally {
+          save.disabled = false;
+        }
+      };
     } else if (kind === "zoom") {
       $("panelTitle").textContent="Website zoom";
       const row=mk("div","prow"); const active=ST.tabs.find(t=>t.id===ST.activeTabId); row.append(mk("span","","Current: "+Math.round((active?.zoom||ST.zoomFactors?.[(()=>{try{return new URL(active?.url).hostname}catch{return ""}})()]||1)*100)+"%")); for(const [label,delta] of [["−",-.1],["100%",0],["+",.1]]) {const b=mk("button","chip-btn",label);b.onclick=()=>window.argon.zoom(delta);row.append(b);}

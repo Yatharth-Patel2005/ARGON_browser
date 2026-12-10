@@ -1,7 +1,7 @@
 name: Argon Dev Windows validation
 on:
   push:
-    branches: ["dev/v0.6.2", "fix/private-session-hardening"]
+    branches: ["dev/v0.6.2", "fix/private-session-hardening", "feat/sidebar-workflows"]
   workflow_dispatch:
 permissions:
   contents: read

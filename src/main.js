@@ -238,6 +238,9 @@ const configuredSessions = new WeakSet();
 const downloadItems = new Map();
 let privatePartition = null;
 let privateGeneration = 0;
+const siteStyles = new Map();
+const tabsByContentsId = new Map();
+const viewStyleUpdates = new WeakMap();
 const insertedScrollbarKeys = new Map(); // tabId -> cssKey
 
 function loadPersisted() {
@@ -256,6 +259,11 @@ function loadPersisted() {
       if (Array.isArray(raw.bookmarks)) state.bookmarks = raw.bookmarks;
       if (Array.isArray(raw.downloads)) state.downloads = raw.downloads.filter(d => !d.private && d.state !== "progressing" && d.state !== "paused").slice(0,100);
       if (Array.isArray(raw.history)) state.history = raw.history.slice(0, 600);
+      for (const [origin, css] of Object.entries(raw.siteStyles || {})) {
+        if (styleOrigin(origin) === origin && typeof css === "string" && css.length <= 32768) {
+          siteStyles.set(origin, css);
+        }
+      }
       if (raw.zoomFactors) state.zoomFactors = raw.zoomFactors;
       if (raw.hiddenSelectors) state.hiddenSelectors = raw.hiddenSelectors;
       if (raw.darkenSites) state.darkenSites = raw.darkenSites;
@@ -281,6 +289,7 @@ function buildPersistPayload() {
     bookmarks: state.bookmarks,
     history: state.history.slice(0, 600),
     downloads: state.downloads.filter(d => !d.private && !downloadItems.has(d.id)).slice(0,100),
+    siteStyles: Object.fromEntries(siteStyles),
     zoomFactors: state.zoomFactors,
     hiddenSelectors: state.hiddenSelectors,
     darkenSites: state.darkenSites,
@@ -303,7 +312,7 @@ function savePersisted(skipSyncWrite = false) {
     const payload = buildPersistPayload();
     if (!skipSyncWrite && state.settings.syncFolder && fs.existsSync(state.settings.syncFolder)) {
       syncWriteLock = Date.now() + 1500;
-      const syncPayload = { ...payload, history: undefined, downloads: undefined, updatedAt: Date.now() };
+      const syncPayload = { ...payload, history: undefined, downloads: undefined, siteStyles: undefined, updatedAt: Date.now() };
       fs.writeFileSync(path.join(state.settings.syncFolder, "argon-sync.json"), JSON.stringify(syncPayload, null, 2));
       state.settings.lastSyncAt = syncPayload.updatedAt;
     }
@@ -547,10 +556,16 @@ function isAdOrTracker(urlStr) {
 }
 
 function tabForWebContentsId(wcId) {
-  for (const [id, v] of views.entries()) {
-    if (v.webContents && v.webContents.id === wcId) return state.tabs.find(t => t.id === id);
+  return tabsByContentsId.get(wcId) || null;
+}
+
+function isAdBlockPaused(tab) {
+  if (!tab) return false;
+  try {
+    return state.adBlockPausedSites.includes(new URL(tab.url).hostname);
+  } catch {
+    return false;
   }
-  return null;
 }
 
 function configureSession(ses, isPrivate = false) {
@@ -584,11 +599,7 @@ function configureSession(ses, isPrivate = false) {
   ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (details, cb) => {
     if (state.settings.adBlock && details.resourceType !== "mainFrame") {
       const tab = details.webContentsId ? tabForWebContentsId(details.webContentsId) : null;
-      let paused = false;
-      if (tab && tab.url) {
-        try { paused = state.adBlockPausedSites.includes(new URL(tab.url).hostname); } catch (e) {}
-      }
-      if (!paused && isAdOrTracker(details.url)) {
+      if (!isAdBlockPaused(tab) && isAdOrTracker(details.url)) {
         if (!isPrivate) state.totalBlocked++;
         if (tab) { tab.blockedCount = (tab.blockedCount || 0) + 1; broadcastState(); }
         return cb({ cancel: true });
@@ -889,6 +900,29 @@ async function syncScrollbarCssForView(tabId, wc) {
   } catch (e) {}
 }
 
+function styleOrigin(url) {
+  try {
+    const parsed = new URL(url);
+    if (["http:", "https:"].includes(parsed.protocol)) return parsed.origin;
+  } catch {}
+  return null;
+}
+
+function syncSiteStyle(tab, wc) {
+  const previous = viewStyleUpdates.get(wc) || Promise.resolve();
+  const update = previous.then(async () => {
+    if (wc.isDestroyed()) return;
+    const key = wc.siteStyleKey;
+    wc.siteStyleKey = null;
+    if (key) await wc.removeInsertedCSS(key).catch(() => {});
+    if (wc.isDestroyed()) return;
+    const css = !tab.isPrivate && siteStyles.get(styleOrigin(wc.getURL()));
+    if (css) wc.siteStyleKey = await wc.insertCSS(css);
+  }).catch(() => {});
+  viewStyleUpdates.set(wc, update);
+  return update;
+}
+
 function createViewForTab(tab) {
   if (isInternalUrl(tab.url)) return null;
   const v = new WebContentsView({
@@ -902,11 +936,13 @@ function createViewForTab(tab) {
   });
 
   const wc = v.webContents;
+  tabsByContentsId.set(wc.id, tab);
+  v.contentsId = wc.id;
   wc.setBackgroundThrottling(true);
   attachShortcuts(wc);
 
   wc.setWindowOpenHandler(({ url }) => {
-    if (state.settings.adBlock && isAdOrTracker(url)) {
+    if (state.settings.adBlock && !isAdBlockPaused(tab) && isAdOrTracker(url)) {
       if (!tab.isPrivate) state.totalBlocked++;
       tab.blockedCount = (tab.blockedCount || 0) + 1;
       broadcastState();
@@ -926,7 +962,10 @@ function createViewForTab(tab) {
     if (state.activeTabId === tab.id) toast("This tab crashed. Select it to reopen the page.");
   });
 
-  wc.on("dom-ready", () => syncScrollbarCssForView(tab.id, wc));
+  wc.on("dom-ready", () => {
+    syncScrollbarCssForView(tab.id, wc);
+    syncSiteStyle(tab, wc);
+  });
   wc.on("did-fail-load", (_, code, description, url, isMainFrame) => {
     if (!isMainFrame || code === -3) return;
     tab.connection = "failed"; tab.loadError = /^https:/i.test(url) ? "Secure connection failed: " + description + ". Check the address/certificate; HTTP-only sites require disabling HTTPS-first and explicitly entering http://." : "Navigation failed: " + description;
@@ -1101,6 +1140,7 @@ function disposeTabView(id) {
     try { mainWin.contentView.removeChildView(view); } catch (e) {}
   }
   if (view) {
+    tabsByContentsId.delete(view.contentsId);
     try { if (!view.webContents.isDestroyed()) view.webContents.close(); } catch (e) {}
   }
 }
@@ -1492,6 +1532,7 @@ async function fetchSuggestions(query) {
       { kind: "cmd", id: "store", label: "Open Chrome Web Store", sub: "Extensions" },
       { kind: "cmd", id: "private", label: "New Private Tab", sub: "Ctrl+Shift+N" },
       { kind: "cmd", id: "devtools", label: "Web Inspector (DevTools)", sub: "F12" },
+      { kind: "cmd", id: "siteStyle", label: "Custom CSS for this site", sub: "Page Tools" },
       { kind: "cmd", id: "settings", label: "Open Settings", sub: "Ctrl+," }
     ];
     return cmds.filter(c => !cmdQ || c.label.toLowerCase().includes(cmdQ));
@@ -1917,6 +1958,26 @@ ipcMain.handle("argon:pickWallImage", async () => {
     savePersisted(); broadcastState(true); return dataUrl;
   } catch (e) { return null; }
 });
+ipcMain.handle("argon:siteStyle", async (event, url, css) => {
+  if (event.sender !== mainWin?.webContents) return null;
+  const tab = state.tabs.find(t => t.id === state.activeTabId);
+  const origin = styleOrigin(url);
+  if (!tab || tab.isPrivate || !origin || origin !== styleOrigin(tab.url)) return null;
+  const existing = siteStyles.get(origin);
+  if (css === undefined) return existing || "";
+  if (typeof css !== "string" || css.length > 32768) return null;
+  if (css.trim()) siteStyles.set(origin, css);
+  else siteStyles.delete(origin);
+  if (!savePersisted(true)) {
+    if (existing === undefined) siteStyles.delete(origin);
+    else siteStyles.set(origin, existing);
+    return null;
+  }
+  await Promise.all(state.tabs.filter(t => !t.isPrivate && styleOrigin(t.url) === origin && views.has(t.id))
+    .map(t => syncSiteStyle(t, views.get(t.id).webContents)));
+  return css;
+});
+
 ipcMain.handle("argon:toggleKeepAwake", (_, host) => {
   if (!host) return;
   if (state.keepAwakeDomains.includes(host)) state.keepAwakeDomains = state.keepAwakeDomains.filter(d => d !== host);

@@ -89,6 +89,7 @@ contextBridge.exposeInMainWorld("argon", {
   pickSyncFolder: () => ipcRenderer.invoke("argon:pickSyncFolder"),
   syncNow: () => ipcRenderer.invoke("argon:syncNow"),
   pickWallImage: () => ipcRenderer.invoke("argon:pickWallImage"),
+  siteStyle: (url, css) => ipcRenderer.invoke("argon:siteStyle", url, css),
   toggleKeepAwake: (host) => ipcRenderer.invoke("argon:toggleKeepAwake", host),
   // Updates
   checkForUpdates: (silent) => ipcRenderer.invoke("argon:checkForUpdates", silent),
