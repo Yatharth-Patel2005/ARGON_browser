@@ -226,7 +226,7 @@ let state = {
 
 const views = new Map();
 const attachedSet = new Set();
-const configuredSessions = new Set();
+const configuredSessions = new WeakSet();
 const insertedScrollbarKeys = new Map();
 
 function loadPersisted() {
@@ -584,9 +584,8 @@ function tabForWebContentsId(wcId) {
 }
 
 function configureSession(ses, isPrivate = false) {
-  const key = isPrivate ? ses : ses.storagePath || "default";
-  if (configuredSessions.has(key)) return;
-  configuredSessions.add(key);
+  if (configuredSessions.has(ses)) return;
+  configuredSessions.add(ses);
 
   ses.setPermissionRequestHandler((wc, perm, cb) => {
     if (perm === "notifications" && state.settings.blockNotifications) return cb(false);
@@ -1009,6 +1008,8 @@ function navigateTab(id, url) {
   if (/\.pdf(\?.*)?$/i.test(url)) { loadPdfIntoViewer(url); return; }
   tab.url = url; tab.blockedCount = 0; tab.lastAccessed = Date.now();
   if (isInternalUrl(url)) {
+    disposeTabView(tab.id);
+    tab.audible = false; tab.hadMedia = false; tab.sleeping = false;
     tab.title = url === "argon://settings" ? "Settings" : (url === "argon://pdf" ? "PDF Viewer" : (tab.isPrivate ? "Private Tab" : "New Tab"));
     tab.favicon = ""; layoutViews(); broadcastState(true); return;
   }
@@ -1084,6 +1085,18 @@ function activateTab(id) {
   broadcastState(spaceChanged);
 }
 
+function disposeTabView(id) {
+  const view = views.get(id);
+  views.delete(id);
+  insertedScrollbarKeys.delete(id);
+  if (attachedSet.delete(id) && view && mainWin && !mainWin.isDestroyed()) {
+    try { mainWin.contentView.removeChildView(view); } catch (e) {}
+  }
+  if (view) {
+    try { if (!view.webContents.isDestroyed()) view.webContents.close(); } catch (e) {}
+  }
+}
+
 function closeTab(id) {
   const idx = state.tabs.findIndex(t => t.id === id);
   if (idx === -1) return;
@@ -1093,12 +1106,7 @@ function closeTab(id) {
     state.closedStack.push({ url: tab.url, title: tab.title, spaceId: tab.spaceId });
     if (state.closedStack.length > 30) state.closedStack.shift();
   }
-  const v = views.get(id);
-  if (v) {
-    try { mainWin.contentView.removeChildView(v); } catch (e) {}
-    try { v.webContents.close(); } catch (e) {}
-    views.delete(id); attachedSet.delete(id); insertedScrollbarKeys.delete(id);
-  }
+  disposeTabView(id);
   state.tabs.splice(idx, 1);
   if (state.splitTabId === id) state.splitTabId = null;
   if (state.activeTabId === id) {
@@ -1115,29 +1123,36 @@ function reopenClosedTab() {
   else toast("No recently closed tabs");
 }
 
-function sleepTab(tab, force = false) {
-  if (tab.sleeping || tab.audible || isInternalUrl(tab.url) || tab.id === state.activeTabId || tab.id === state.splitTabId) return;
+function canIdleTab(tab, force = false) {
+  if (!tab || tab.audible || isInternalUrl(tab.url) || tab.id === state.activeTabId || tab.id === state.splitTabId) return false;
   if (!force) {
     try {
       const host = new URL(tab.url).hostname;
-      if (state.keepAwakeDomains.some(d => host === d || host.endsWith("." + d))) return;
+      if (state.keepAwakeDomains.some(d => host === d || host.endsWith("." + d))) return false;
     } catch (e) {}
   }
-  const v = views.get(tab.id);
-  if (v) {
-    try { mainWin.contentView.removeChildView(v); } catch (e) {}
-    try { v.webContents.close(); } catch (e) {}
-    views.delete(tab.id); attachedSet.delete(tab.id); insertedScrollbarKeys.delete(tab.id);
-  }
+  return true;
+}
+
+function effectiveSleepMinutes(settings) {
+  const minutes = Number(settings.sleepMinutes);
+  if (!Number.isFinite(minutes) || minutes <= 0) return 0;
+  return settings.lowRamMode ? Math.min(minutes, 3) : minutes;
+}
+
+function sleepTab(tab, force = false) {
+  if (!tab || tab.sleeping || !canIdleTab(tab, force)) return false;
+  disposeTabView(tab.id);
   tab.sleeping = true;
   broadcastState();
+  return true;
 }
 
 async function freeRamNow() {
   let slept = 0;
   for (const t of state.tabs) {
     if (!t.sleeping && !t.audible && t.id !== state.activeTabId && t.id !== state.splitTabId && !isInternalUrl(t.url)) {
-      sleepTab(t, true); slept++;
+      if (sleepTab(t, true)) slept++;
     }
   }
   try { await session.fromPartition("persist:argon-shared").clearCache(); } catch (e) {}
@@ -1641,10 +1656,10 @@ function createMainWindow() {
 
 setInterval(() => {
   const now = Date.now();
-  const mins = state.settings.lowRamMode ? Math.min(Number(state.settings.sleepMinutes) || 5, 3) : Number(state.settings.sleepMinutes);
+  const mins = effectiveSleepMinutes(state.settings);
   const archHrs = Number(state.settings.autoArchiveHours);
   for (const t of [...state.tabs]) {
-    if (archHrs && !t.pinned && !isInternalUrl(t.url) && t.id !== state.activeTabId && (now - t.lastAccessed) > archHrs * 3600000) { closeTab(t.id); continue; }
+    if (archHrs && !t.pinned && canIdleTab(t) && (now - t.lastAccessed) > archHrs * 3600000) { closeTab(t.id); continue; }
     if (mins && !t.pinned && !t.sleeping && (now - t.lastAccessed) > mins * 60000) sleepTab(t);
   }
 }, 45000);
@@ -1672,7 +1687,7 @@ ipcMain.handle("argon:reorderTabs", (_, fromId, toId) => {
   if (fi === -1 || ti === -1 || fi === ti) return;
   const [moved] = state.tabs.splice(fi, 1); state.tabs.splice(ti, 0, moved); broadcastState(true);
 });
-ipcMain.handle("argon:sleepTabNow", (_, id) => { const t = state.tabs.find(x => x.id === id); if (t) { sleepTab(t, true); toast(`Slept "${t.title}"`); } });
+ipcMain.handle("argon:sleepTabNow", (_, id) => { const t = state.tabs.find(x => x.id === id); if (t) { toast(sleepTab(t, true) ? `Slept "${t.title}"` : "Tab is active, audible, already asleep, or internal"); } });
 ipcMain.handle("argon:reopenClosed", () => reopenClosedTab());
 ipcMain.handle("argon:pinTab", (_, id, pinned, scope, folderId) => {
   const t = state.tabs.find(x => x.id === id);
