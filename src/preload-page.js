@@ -56,7 +56,6 @@ function setStyle(id, css) {
 function applyCosmeticAds(on) {
   setStyle("__argon_adblock_css", on ? AD_COSMETIC_CSS : "");
   if (on && /(^|\.)youtube\.com$/i.test(location.hostname)) initYouTubeExperience();
-  if (on) startDynamicAdSweeper();
 }
 
 function applyKillAnimations(on) {
@@ -75,19 +74,8 @@ function applyDarken(on) {
   ` : "");
 }
 
-// Sweep dynamically injected ad slots without heavy DOM overhead
-let sweeperStarted = false;
-function startDynamicAdSweeper() {
-  if (sweeperStarted) return;
-  sweeperStarted = true;
-  const sweep = () => {
-    document.querySelectorAll('ins.adsbygoogle, ytd-ad-slot-renderer, shreddit-ad-post, [id^="google_ads_iframe"]').forEach(el => {
-      el.style.setProperty("display", "none", "important");
-    });
-  };
-  setInterval(sweep, 1800);
-}
-
+// Cosmetic CSS already covers the former periodic sweeper selectors, including
+// dynamically inserted elements. Avoid a recurring document scan and inline styles.
 // Automatic Cookie Consent Rejection (never clicks "Accept All")
 let cookieHandled = false;
 function startCookieConsentRejector() {
