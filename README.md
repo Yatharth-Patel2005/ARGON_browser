@@ -1,4 +1,6 @@
-# Argon Browser `v0.6.2`
+# Argon Dev `0.6.2-dev.1`
+
+**Independent contributor development build** of Argon Browser by Jaimintrv21. Not an official release. Original source, credit and license notices retained. See [CONTRIBUTION_REPORT.md](CONTRIBUTION_REPORT.md) for verification status.
 
 **Ultra-low-RAM standalone Chromium browser for Windows 11 with three sidebar appearance modes (Liquid Glass, Clean Translucent, Solid Color), comprehensive Ad & Cookie Consent Blocker, smooth YouTube ad handling, built-in PDF Viewer, and automatic GitHub Release updates.**
 
@@ -24,7 +26,7 @@
 * **Ultra-Low RAM Engine:** Max 4 renderer processes, `192 MB` V8 heap cap, lazy-loaded webpage images/iframes, idle tab sleeping, and one-click **Free RAM Now**.
 
 ## Quick Start
-* **Run locally:** Double-click `start.bat` (or `npm install && npm start`).
+* **Run locally:** `npm ci && npm start` (use a disposable Windows test environment).
 * **Run Alpha Tests:** Double-click `test-alpha.bat` (or `npm test`).
-* **Build `.exe`:** Double-click `build-exe.bat` → outputs `dist/Argon-Setup-0.6.2.exe`.
-* **Publish to GitHub Releases:** Double-click `publish-to-github.bat`.
+* **Build `.exe`:** Double-click `build-exe.bat` → outputs `dist/ArgonDev-Setup-0.6.2-dev.1.exe`.
+* **Build validation:** the fork-only Windows workflow uploads a temporary artifact, not a release. Legacy publish helpers are disabled.
