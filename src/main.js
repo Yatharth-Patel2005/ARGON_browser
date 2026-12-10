@@ -50,6 +50,7 @@ const DEFAULT_SHORTCUTS = [
 const DEFAULT_SETTINGS = {
   onboarded: false,
   theme: "dark",            // "dark" | "light" | "system"
+  defaultZoom: 1,
   glass: "liquid",          // "liquid" | "translucent" | "solid"
   solidColor: "",           // Optional custom solid color (empty = clean dark/light solid)
   accentShade: "pure",      // "pure" | "graphite" | "silver" | "warm"
@@ -588,7 +589,7 @@ function configureSession(ses, isPrivate = false) {
         try { paused = state.adBlockPausedSites.includes(new URL(tab.url).hostname); } catch (e) {}
       }
       if (!paused && isAdOrTracker(details.url)) {
-        state.totalBlocked++;
+        if (!isPrivate) state.totalBlocked++;
         if (tab) { tab.blockedCount = (tab.blockedCount || 0) + 1; broadcastState(); }
         return cb({ cancel: true });
       }
@@ -704,11 +705,12 @@ function isInternalUrl(url) { return !url || url.startsWith("argon://"); }
 function getTargetWebTab() {
   const act = state.tabs.find(t => t.id === state.activeTabId);
   if (act && !isInternalUrl(act.url) && views.has(act.id)) return act;
+  const matchesMode = tab => !!tab.isPrivate === !!act?.isPrivate;
   if (lastWebTabId) {
     const prev = state.tabs.find(t => t.id === lastWebTabId);
-    if (prev && !isInternalUrl(prev.url) && views.has(prev.id)) return prev;
+    if (prev && matchesMode(prev) && !isInternalUrl(prev.url) && views.has(prev.id)) return prev;
   }
-  return state.tabs.find(t => !isInternalUrl(t.url) && views.has(t.id)) || null;
+  return state.tabs.find(t => matchesMode(t) && !isInternalUrl(t.url) && views.has(t.id)) || null;
 }
 
 // Enhanced Split View layout: supports ANY combination of web tabs AND internal tabs (New Tab / PDF / Settings)
@@ -905,13 +907,23 @@ function createViewForTab(tab) {
 
   wc.setWindowOpenHandler(({ url }) => {
     if (state.settings.adBlock && isAdOrTracker(url)) {
-      state.totalBlocked++;
+      if (!tab.isPrivate) state.totalBlocked++;
       tab.blockedCount = (tab.blockedCount || 0) + 1;
       broadcastState();
       return { action: "deny" };
     }
     if (/^https?:/i.test(url)) createTab(url, { active: true, isPrivate: tab.isPrivate, spawnedFromLink: true });
     return { action: "deny" };
+  });
+
+  wc.on("render-process-gone", () => {
+    if (views.get(tab.id) !== v) return;
+    disposeTabView(tab.id);
+    tab.audible = false;
+    tab.sleeping = true;
+    layoutViews();
+    broadcastState(true);
+    if (state.activeTabId === tab.id) toast("This tab crashed. Select it to reopen the page.");
   });
 
   wc.on("dom-ready", () => syncScrollbarCssForView(tab.id, wc));
@@ -926,11 +938,15 @@ function createViewForTab(tab) {
   wc.on("page-favicon-updated", (_, favicons) => { if (favicons && favicons.length) { tab.favicon = favicons[0]; broadcastState(); } });
   wc.on("did-navigate", (_, url) => {
     tab.url = url; tab.loadError = ""; tab.connection = /^https:/i.test(url) ? "HTTPS" : /^http:/i.test(url) ? "HTTP (not encrypted)" : ""; tab.progress = 0; tab.blockedCount = 0;
-    try { wc.setZoomFactor((!tab.isPrivate && state.zoomFactors[new URL(url).hostname]) || 1); } catch (e) {}
+    try {
+      const siteZoom = tab.isPrivate ? undefined : state.zoomFactors[new URL(url).hostname];
+      tab.zoom = siteZoom ?? state.settings.defaultZoom;
+      wc.setZoomFactor(tab.zoom);
+    } catch (e) {}
     recordHistory(tab);
     try {
       const host = new URL(url).hostname;
-      if (state.alwaysTranslate[host] && !url.includes("translate.goog")) {
+      if (!tab.isPrivate && state.alwaysTranslate[host] && !url.includes("translate.goog")) {
         const tl = state.settings.translateLang || "en";
         wc.loadURL(`https://translate.google.com/translate?sl=auto&tl=${encodeURIComponent(tl)}&u=${encodeURIComponent(url)}`).catch(() => {});
       }
@@ -1340,15 +1356,24 @@ async function captureActivePage() {
   } catch (e) { toast("Capture failed"); }
 }
 
+const ZOOM_LEVELS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+
+function nextZoomFactor(current, delta) {
+  if (delta === 0) return 1;
+  if (delta > 0) return ZOOM_LEVELS.find(level => level > current + 0.001) ?? ZOOM_LEVELS.at(-1);
+  return ZOOM_LEVELS.findLast(level => level < current - 0.001) ?? ZOOM_LEVELS[0];
+}
+
 function adjustZoom(delta) {
+  if (![-0.1, 0, 0.1].includes(delta)) return;
   const tab = getTargetWebTab();
   if (!tab) return;
   const v = views.get(tab.id);
   try {
     const host = new URL(tab.url).hostname;
-    const next = delta === 0 ? 1 : Math.max(0.5, Math.min(2.5, Math.round((v.webContents.getZoomFactor() + delta) * 10) / 10));
+    const next = nextZoomFactor(v.webContents.getZoomFactor(), delta);
     v.webContents.setZoomFactor(next); tab.zoom = next;
-    if (!tab.isPrivate) { if (next === 1) delete state.zoomFactors[host]; else state.zoomFactors[host] = next; savePersisted(); }
+    if (!tab.isPrivate) { if (next === state.settings.defaultZoom) delete state.zoomFactors[host]; else state.zoomFactors[host] = next; savePersisted(); }
     broadcastState(true);
     toast(`Zoom ${Math.round(next * 100)}%`);
   } catch (e) {}
@@ -1360,7 +1385,7 @@ function translateActivePage(alwaysForSite = false) {
   const v = views.get(tab.id);
   try {
     const host = new URL(tab.url).hostname;
-    if (alwaysForSite) { state.alwaysTranslate[host] = true; savePersisted(); }
+    if (alwaysForSite && !tab.isPrivate) { state.alwaysTranslate[host] = true; savePersisted(); }
     const tl = state.settings.translateLang || "en";
     activateTab(tab.id);
     v.webContents.loadURL(`https://translate.google.com/translate?sl=auto&tl=${encodeURIComponent(tl)}&u=${encodeURIComponent(tab.url)}`).catch(() => {});
@@ -1628,7 +1653,7 @@ function createMainWindow() {
     frame: false,
     backgroundColor: isGlass ? "#00000000" : (state.settings.solidColor || (state.settings.theme === "light" ? "#f4f4f6" : "#111113")),
     backgroundMaterial: state.settings.glass === "solid" ? "none" : "acrylic",
-    icon: path.join(__dirname, "../assets/icon.png"),
+    icon: path.join(__dirname, process.platform === "win32" ? "../assets/icon.ico" : "../assets/icon.png"),
     webPreferences: {
       preload: path.join(__dirname, "preload-chrome.js"),
       contextIsolation: true,
@@ -1818,7 +1843,7 @@ ipcMain.handle("argon:saveSearchConfig", (event, config) => {
 ipcMain.handle("argon:toggleReader", () => runReaderMode());
 ipcMain.handle("argon:capturePage", () => captureActivePage());
 ipcMain.handle("argon:zoom", (_, delta) => adjustZoom(delta));
-ipcMain.handle("argon:resetSiteZoom", (_, host) => { if (typeof host !== "string") return; delete state.zoomFactors[host]; savePersisted(true); for (const t of state.tabs) { try { if (!t.isPrivate && new URL(t.url).hostname === host) views.get(t.id)?.webContents.setZoomFactor(1); } catch {} } broadcastState(true); });
+ipcMain.handle("argon:resetSiteZoom", (_, host) => { if (typeof host !== "string") return; delete state.zoomFactors[host]; savePersisted(true); for (const t of state.tabs) { try { if (!t.isPrivate && new URL(t.url).hostname === host) { t.zoom = state.settings.defaultZoom; views.get(t.id)?.webContents.setZoomFactor(t.zoom); } } catch {} } broadcastState(true); });
 ipcMain.handle("argon:translatePage", (_, always) => translateActivePage(always));
 ipcMain.handle("argon:toggleDarkenPage", () => toggleDarkenActive());
 ipcMain.handle("argon:startHideElement", () => startHideElement());
@@ -1915,6 +1940,7 @@ function applySettingEffects(k, v) {
 }
 
 ipcMain.handle("argon:saveSetting", (_, k, v) => {
+  if (k === "defaultZoom" && !ZOOM_LEVELS.includes(v)) return;
   const previous = state.settings[k];
   state.settings[k] = v;
   if (!savePersisted()) {

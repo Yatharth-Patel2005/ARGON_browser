@@ -1,6 +1,6 @@
 {
   "name": "argon-browser-dev",
-  "version": "0.6.2-dev.1",
+  "version": "0.6.2-dev.2",
   "description": "Argon v0.6.2 — Standalone Chromium browser with 3-mode sidebar (Liquid Glass, Clean Translucent, Solid Color), multi-layer Ad & Cookie Consent Blocker, smooth YouTube ad skipping, built-in PDF Viewer, and ultra-low RAM. — independent contributor development build.",
   "main": "src/main.js",
   "scripts": {
@@ -13,17 +13,16 @@
     "url": "https://github.com/Yatharth-Patel2005/ARGON_browser.git"
   },
   "license": "MIT",
-  "dependencies": {},
   "devDependencies": {
-    "electron": "^35.0.0",
-    "electron-builder": "^25.1.8"
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "com.yatharth.argon.dev",
     "productName": "Argon Dev",
     "win": {
       "target": "nsis",
-      "icon": "assets/icon.png",
+      "icon": "assets/icon.ico",
       "artifactName": "ArgonDev-Setup-${version}.exe"
     },
     "files": [

@@ -222,10 +222,17 @@ function showCtxMenu(x, y, entries) {
     return b;
   }));
   m.hidden = false;
+  syncOverlayVisibility();
+  m.querySelector("button")?.focus({ preventScroll: true });
   m.style.left = Math.min(x, window.innerWidth - 220) + "px";
-  m.style.top = Math.min(y, window.innerHeight - (entries.length * 31 + 16)) + "px";
+  m.style.top = Math.max(0, Math.min(y, window.innerHeight - m.offsetHeight)) + "px";
 }
-function hideCtxMenu() { $("ctxMenu").hidden = true; }
+function hideCtxMenu() {
+  const menu = $("ctxMenu");
+  if (menu.hidden) return;
+  menu.hidden = true;
+  syncOverlayVisibility();
+}
 window.addEventListener("click", hideCtxMenu);
 
 function openTabContextMenu(e, t) {
@@ -1341,7 +1348,18 @@ function openDrawer(kind) {
     } else if (kind === "zoom") {
       $("panelTitle").textContent="Website zoom";
       const row=mk("div","prow"); const active=ST.tabs.find(t=>t.id===ST.activeTabId); row.append(mk("span","","Current: "+Math.round((active?.zoom||ST.zoomFactors?.[(()=>{try{return new URL(active?.url).hostname}catch{return ""}})()]||1)*100)+"%")); for(const [label,delta] of [["−",-.1],["100%",0],["+",.1]]) {const b=mk("button","chip-btn",label);b.onclick=()=>window.argon.zoom(delta);row.append(b);}
-      body.replaceChildren(row,...Object.entries(ST.zoomFactors||{}).map(([host,factor])=>{const r=mk("div","prow");r.append(mk("span","",host+" "+Math.round(factor*100)+"%"),btn("close","Reset",async()=>{await window.argon.resetSiteZoom(host);ST=await window.argon.getState();openDrawer("zoom");}));return r;}));
+      const defaultZoom = mk("select", "chip-btn");
+      defaultZoom.setAttribute("aria-label", "Default website zoom");
+      for (const percent of [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300]) {
+        const option = mk("option", "", percent + "%");
+        option.value = percent / 100;
+        defaultZoom.append(option);
+      }
+      defaultZoom.value = ST.settings.defaultZoom;
+      defaultZoom.onchange = () => window.argon.saveSetting("defaultZoom", Number(defaultZoom.value));
+      const label = mk("label", "prow", "Default for newly loaded pages");
+      label.append(defaultZoom);
+      body.replaceChildren(row, label, ...Object.entries(ST.zoomFactors||{}).map(([host,factor])=>{const r=mk("div","prow");r.append(mk("span","",host+" "+Math.round(factor*100)+"%"),btn("close","Reset",async()=>{await window.argon.resetSiteZoom(host);ST=await window.argon.getState();openDrawer("zoom");}));return r;}));
     } else if (kind === "searchConfig") {
       $("panelTitle").textContent="Search engines and shortcuts";
       const providers=structuredClone(ST.settings.customProviders||[]), shortcuts=structuredClone(ST.siteShortcuts||[]);
@@ -1398,8 +1416,12 @@ $("findNext").onclick = () => window.argon.findInPage($("findInput").value, { fo
 $("findPrev").onclick = () => window.argon.findInPage($("findInput").value, { forward: false, findNext: true });
 $("findClose").onclick = closeFindBar;
 
-function openModal(id, after) { closeModals(); $(id).classList.add("open"); window.argon.setOverlayOpen(true); if (after) after(); }
-function closeModals() { ["paletteBack", "spaceBack", "panelBack", "readerBack", "folderBack", "onboardBack", "shieldBack"].forEach(id => $(id).classList.remove("open")); window.argon.setOverlayOpen(false); }
+function syncOverlayVisibility() {
+  window.argon.setOverlayOpen(!$("ctxMenu").hidden || !!document.querySelector(".backdrop.open"));
+}
+
+function openModal(id, after) { closeModals(); $(id).classList.add("open"); syncOverlayVisibility(); if (after) after(); }
+function closeModals() { ["paletteBack", "spaceBack", "panelBack", "readerBack", "folderBack", "onboardBack", "shieldBack"].forEach(id => $(id).classList.remove("open")); syncOverlayVisibility(); }
 
 /* Command Bar */
 function openPalette() { openModal("paletteBack", () => { $("pin").value = ""; $("pin").focus(); renderPalette(""); }); }

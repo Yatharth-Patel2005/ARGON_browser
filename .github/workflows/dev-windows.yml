@@ -1,7 +1,7 @@
 name: Argon Dev Windows validation
 on:
   push:
-    branches: ["dev/v0.6.2"]
+    branches: ["dev/v0.6.2", "fix/private-session-hardening"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm test
@@ -26,7 +26,8 @@ jobs:
       - name: Verify installer artifact
         shell: pwsh
         run: |
-          $file = Get-Item dist/ArgonDev-Setup-0.6.2-dev.1.exe
+          $version = node -p "require('./package.json').version"
+          $file = Get-Item "dist/ArgonDev-Setup-$version.exe"
           Get-FileHash $file.FullName -Algorithm SHA256 | Format-List | Out-File dist/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:

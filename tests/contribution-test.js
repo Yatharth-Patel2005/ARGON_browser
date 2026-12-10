@@ -29,3 +29,21 @@ ctx.state.activeTabId = 2;
 assert.equal(ctx.createTabFromActive("https://example.com").isPrivate, false);
 assert.equal(ctx.createTabFromActive("argon://newtab", { isPrivate: true }).isPrivate, true);
 console.log("Child tab privacy inheritance and explicit regular/private mode checks passed");
+
+ctx.views = new Map([[2, {}]]);
+ctx.lastWebTabId = 2;
+ctx.state.tabs[0].url = "argon://newtab";
+ctx.state.tabs[1].url = "https://regular.example";
+vm.runInContext(extract(main, "function getTargetWebTab()", "// Enhanced Split View"), ctx);
+ctx.state.activeTabId = 1;
+assert.equal(ctx.getTargetWebTab(), null);
+ctx.state.activeTabId = 2;
+assert.equal(ctx.getTargetWebTab().id, 2);
+console.log("Web commands stay within the active tab's privacy mode");
+
+vm.runInContext(extract(main, "const ZOOM_LEVELS", "function adjustZoom("), ctx);
+assert.equal(ctx.nextZoomFactor(1.1, 0.1), 1.25);
+assert.equal(ctx.nextZoomFactor(1.5, -0.1), 1.25);
+assert.equal(ctx.nextZoomFactor(1.25, 0), 1);
+assert.equal(ctx.nextZoomFactor(3, 0.1), 3);
+console.log("Standard zoom steps, 125% zoom and 100% reset checks passed");

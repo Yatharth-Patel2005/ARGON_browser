@@ -610,7 +610,7 @@ body[data-rounded-card="false"] .page-card { border-radius: 0; border: none; }
 .ob-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--chrome-border); }
 .ob-dots { font-size: 11px; color: var(--text-muted); }
 
-.ctx-menu { position: fixed; z-index: 90; min-width: 205px; background: var(--card-bg); border: 1px solid var(--chrome-border); border-radius: 10px; padding: 5px; box-shadow: 0 14px 36px rgba(0,0,0,.45); }
+.ctx-menu { -webkit-app-region: no-drag; max-height: 100vh; overflow-y: auto; position: fixed; z-index: 90; min-width: 205px; background: var(--card-bg); border: 1px solid var(--chrome-border); border-radius: 10px; padding: 5px; box-shadow: 0 14px 36px rgba(0,0,0,.45); }
 .ctx-menu[hidden] { display: none !important; }
 .ctx-item { display: flex; align-items: center; width: 100%; height: 28px; text-align: left; padding: 0 10px; border: none; background: none; color: var(--text-primary); font: inherit; font-size: 12px; line-height: 1; border-radius: 6px; cursor: pointer; }
 .ctx-item:hover { background: var(--tab-hover); }
