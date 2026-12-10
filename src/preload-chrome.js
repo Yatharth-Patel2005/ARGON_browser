@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("argon", {
   switchProfile: name => ipcRenderer.invoke("argon:switchProfile", name),
+  restoreSession: () => ipcRenderer.invoke("argon:restoreSession"),
   getState: () => ipcRenderer.invoke("argon:getState"),
   getRamUsage: () => ipcRenderer.invoke("argon:getRamUsage"),
   freeRamNow: () => ipcRenderer.invoke("argon:freeRamNow"),

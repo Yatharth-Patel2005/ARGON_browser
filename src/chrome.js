@@ -290,6 +290,7 @@ function renderTabRow(t, idx) {
   const r = mk("div", "tab-item" + (t.id === ST.activeTabId ? " active" : "") + (t.sleeping ? " sleeping" : "") + (t.id === ST.splitTabId ? " split-peer" : "") + (t.isPrivate ? " private-tab" : ""));
   r.dataset.id = t.id;
   r.title = t.title || t.url || "New Tab";
+  if (t.edited) r.title += " · Kept awake because this page was edited";
   r.draggable = true;
   r.ondragstart = () => { draggedTabId = t.id; };
   r.ondragover = e => { e.preventDefault(); r.classList.add("drag-over"); };
@@ -735,6 +736,8 @@ $("toolsBtn").onclick = e => {
     { label: "New Regular Tab", run: () => window.argon.createTab("argon://newtab", { active: true, isPrivate: false }) },
     { label: "Recently closed tabs", run: () => openDrawer("closed") },
     { label: "Custom CSS for this site", run: () => openDrawer("siteStyle") },
+    { label: "Restore last session", run: () => window.argon.restoreSession() },
+    { label: "Report a broken site", run: () => openDrawer("siteReport") },
     { label: "Browser profiles", run: () => openDrawer("profiles") },
     { label: "Site zoom settings", run: () => openDrawer("zoom") },
     { label: "Search providers and shortcuts", run: () => openDrawer("searchConfig") },
@@ -1350,6 +1353,23 @@ function openDrawer(kind) {
       $("panelTitle").textContent="Recently closed"; act.hidden=false; act.textContent="Clear";
       act.onclick=async()=>{await window.argon.clearClosed();closeModals();};
       body.replaceChildren(...(ST.closedStack||[]).map((t,i)=>{const b=mk("button","chip-btn",t.title||t.url);b.title=t.url;b.onclick=()=>{closeModals();window.argon.reopenClosed(i);};return b;}));
+    } else if (kind === "siteReport") {
+      $("panelTitle").textContent = "Report a broken site";
+      const tab = ST.tabs.find(t => t.id === ST.activeTabId);
+      let host;
+      try { host = new URL(tab?.url).hostname; } catch {}
+      const shield = !ST.settings.adBlock ? "Off" : ST.adBlockPausedSites.includes(host) ? "Paused for site" : "On";
+      const preview = mk("textarea", "site-css-editor");
+      preview.setAttribute("aria-label", "Editable report preview");
+      preview.value = ["Argon Dev " + ST.appVersion, "Layout: " + ST.settings.layout,
+        "Sidebar: " + ST.settings.glass, "Zoom: " + Math.round((tab?.zoom || ST.settings.defaultZoom || 1) * 100) + "%",
+        "Shield: " + shield, "What I did: ", "What happened: "].join("\n");
+      const copy = mk("button", "chip-btn", "Copy report");
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(preview.value); showToast("Report copied"); }
+        catch { preview.select(); showToast("Press Ctrl+C to copy the selected report"); }
+      };
+      body.replaceChildren(preview, copy);
     } else if (kind === "profiles") {
       $("panelTitle").textContent = "Browser profiles";
       body.replaceChildren(mk("p", "", "Each profile has its own history, cookies, extensions and settings."));
@@ -1478,17 +1498,23 @@ function openPalette() { openModal("paletteBack", () => { $("pin").value = ""; $
 let palTimer = 0;
 async function renderPalette(q) {
   const ql = q.trim().toLowerCase(); items = [];
-  if (ql && !ql.startsWith(">")) {
+  const tabsOnly = /^@tabs(?:\s|$)/.test(ql);
+  const tabQuery = tabsOnly ? ql.slice(5).trim() : ql;
+  if (ql && !tabsOnly && !ql.startsWith(">")) {
     const url = resolveUrl(q);
     items.push({ l: `Go / Search: ${q.trim()}`, h: "Enter", run: () => window.argon.createTab(url, { active: true }) });
   }
+  const privateSearch = !!ST.tabs.find(tab => tab.id === ST.activeTabId)?.isPrivate;
   for (const t of ST.tabs) {
-    if (!ql || (t.title || "").toLowerCase().includes(ql) || (t.url || "").toLowerCase().includes(ql)) {
+    if (!!t.isPrivate !== privateSearch) continue;
+    if (!tabQuery || (t.title || "").toLowerCase().includes(tabQuery) || (t.url || "").toLowerCase().includes(tabQuery)) {
       const spName = ST.spaces.find(s => s.id === t.spaceId)?.name || "";
       items.push({ l: t.title || t.url, h: spName ? `${spName} \u00b7 Tab` : "Tab", run: () => window.argon.activateTab(t.id) });
     }
   }
+  if (tabsOnly) { clearTimeout(palTimer); sel = 0; paintPalette(); return; }
   const cmds = [
+    { l: "Search open tabs", h: "@tabs", run: () => { openPalette(); $("pin").value = "@tabs "; renderPalette("@tabs "); } },
     { l: "New Tab", h: "Ctrl+N / Ctrl+T", run: () => window.argon.createTab("argon://newtab", { active: true }) },
     { l: "Open PDF Viewer (SAN AI Font)", h: "Ctrl+O", run: () => window.argon.openPdfDialog() },
     { l: "New Private Tab", h: "Ctrl+Shift+N", run: () => window.argon.createTab("argon://newtab", { active: true, isPrivate: true }) },

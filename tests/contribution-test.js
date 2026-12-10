@@ -70,3 +70,16 @@ menuContext.showCtxMenu(880, 590, []);
 assert.equal(menu.style.left, "585px");
 assert.equal(menu.style.top, "380px");
 console.log("Wide context menus remain inside the viewport");
+
+vm.runInContext(extract(main, "function restorableURL(", "function saveLastSession("), ctx);
+const saved = ctx.sessionSnapshot([
+  {id:1, url:"https://example.com/a", spaceId:"work"},
+  {id:2, url:"https://private.example/", isPrivate:true},
+  {id:3, url:"https://example.com/b", spaceId:"school"},
+  {id:4, url:"https://user:pass@example.com"}
+], 3);
+assert.deepEqual(JSON.parse(JSON.stringify(saved)), [
+  {url:"https://example.com/a", spaceId:"work", active:false},
+  {url:"https://example.com/b", spaceId:"school", active:true}
+]);
+console.log("Session serialization preserves order, spaces and selection and excludes private and credential-bearing URLs");

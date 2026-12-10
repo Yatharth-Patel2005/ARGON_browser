@@ -1,5 +1,13 @@
 const { ipcRenderer } = require("electron");
 
+function markPageEdited(event) {
+  if (event.isTrusted && (event.target?.matches?.("input,textarea,select") || event.target?.isContentEditable)) {
+    document.removeEventListener("input", markPageEdited, true);
+    ipcRenderer.send("argon:pageEdited");
+  }
+}
+document.addEventListener("input", markPageEdited, true);
+
 let glanceTrigger = "shift";
 let hideMode = false;
 let hoverBox = null;

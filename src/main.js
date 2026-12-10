@@ -21,6 +21,7 @@ fs.mkdirSync(SESSION_DATA, { recursive: true });
 app.setPath("userData", USER_DATA);
 app.setPath("sessionData", SESSION_DATA);
 const DATA_FILE = path.join(USER_DATA, "argon-state.json");
+const SESSION_FILE = path.join(USER_DATA, "last-session.json");
 const EXT_DIR = path.join(USER_DATA, "extensions");
 
 // --- Ultra-Low-RAM Chromium Engine Flags ---
@@ -683,7 +684,7 @@ function extractUnreadCount(title) {
 
 function publicState() {
   return {
-    activeProfile, profileNames,
+    activeProfile, profileNames, appVersion: APP_VERSION,
     spaces: state.spaces,
     currentSpace: state.currentSpace,
     settings: state.settings,
@@ -990,6 +991,7 @@ function createViewForTab(tab) {
   wc.on("page-title-updated", (_, title) => { tab.title = title; tab.unreadCount = extractUnreadCount(title); recordHistory(tab); broadcastState(); });
   wc.on("page-favicon-updated", (_, favicons) => { if (favicons && favicons.length) { tab.favicon = favicons[0]; broadcastState(); } });
   wc.on("did-navigate", (_, url) => {
+    tab.edited = false;
     tab.url = url; tab.loadError = ""; tab.connection = /^https:/i.test(url) ? "HTTPS" : /^http:/i.test(url) ? "HTTP (not encrypted)" : ""; tab.progress = 0; tab.blockedCount = 0;
     try {
       const siteZoom = tab.isPrivate ? undefined : state.zoomFactors[new URL(url).hostname];
@@ -1195,7 +1197,7 @@ function reopenClosedTab(index = 0) {
 }
 
 function canIdleTab(tab, force = false) {
-  if (!tab || tab.audible || isInternalUrl(tab.url) || tab.id === state.activeTabId || tab.id === state.splitTabId) return false;
+  if (!tab || tab.edited || tab.audible || isInternalUrl(tab.url) || tab.id === state.activeTabId || tab.id === state.splitTabId) return false;
   if (!force) {
     try {
       const host = new URL(tab.url).hostname;
@@ -1697,6 +1699,49 @@ async function exportHtmlBookmarks() {
   toast(`Exported ${state.bookmarks.length} bookmarks`);
 }
 
+function restorableURL(value) {
+  try {
+    const url = new URL(value);
+    return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password;
+  } catch { return false; }
+}
+
+function sessionSnapshot(tabs, activeId) {
+  return tabs.filter(tab => !tab.isPrivate && restorableURL(tab.url)).map(tab => ({
+    url: tab.url, spaceId: tab.spaceId, active: tab.id === activeId
+  }));
+}
+
+function saveLastSession() {
+  try {
+    const snapshot = sessionSnapshot(state.tabs, state.activeTabId);
+    fs.writeFileSync(SESSION_FILE + ".tmp", JSON.stringify(snapshot), { mode: 0o600 });
+    fs.renameSync(SESSION_FILE + ".tmp", SESSION_FILE);
+  } catch { toast("Could not save the last session"); }
+}
+
+ipcMain.handle("argon:restoreSession", event => {
+  if (event.sender !== mainWin?.webContents) return;
+  let saved;
+  try { saved = JSON.parse(fs.readFileSync(SESSION_FILE, "utf8")); } catch {}
+  if (!Array.isArray(saved)) return toast("No previous session available");
+  const entries = saved.filter(entry => entry && restorableURL(entry.url));
+  if (!entries.length) return toast("No regular pages to restore");
+  try { fs.unlinkSync(SESSION_FILE); } catch { return toast("Could not open the saved session"); }
+  const empty = state.tabs.length === 1 && state.tabs[0].url === "argon://newtab" && !state.tabs[0].isPrivate ? state.tabs[0] : null;
+  const restored = entries.map(entry => createTab(entry.url, {
+    spaceId: state.spaces.some(space => space.id === entry.spaceId) ? entry.spaceId : state.currentSpace,
+    active: false
+  }));
+  activateTab(restored[Math.max(0, entries.findIndex(entry => entry.active))].id);
+  if (empty) closeTab(empty.id);
+});
+
+ipcMain.on("argon:pageEdited", event => {
+  const tab = tabForWebContentsId(event.sender.id);
+  if (tab && !tab.edited) { tab.edited = true; broadcastState(); }
+});
+
 function createMainWindow() {
   loadPersisted();
   const isGlass = state.settings.glass !== "solid";
@@ -1716,6 +1761,7 @@ function createMainWindow() {
     }
   });
 
+  mainWin.on("close", saveLastSession);
   attachShortcuts(mainWin.webContents);
   mainWin.loadFile(path.join(__dirname, "chrome.html"));
   mainWin.on("resize", layoutViews);
