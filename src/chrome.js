@@ -1171,8 +1171,27 @@ function renderSettingsPage() {
 }
 $("sfilter").oninput = () => renderSettingsPage();
 
-/* Redesigned 5-Step Onboarding Wizard (Default VS Code Frosted Theme) */
-function openOnboarding() { obStep = 0; openModal("onboardBack", renderOnboarding); }
+/* Five-step onboarding wizard */
+let obBusy = false;
+function openOnboarding() {
+  if (!ST || $("onboardBack").classList.contains("open")) return;
+  obStep = 0;
+  openModal("onboardBack", renderOnboarding);
+}
+async function saveOnboardingSetting(key, value) {
+  if (obBusy) return;
+  obBusy = true;
+  try {
+    await window.argon.saveSetting(key, value);
+    ST.settings[key] = value;
+    if (key === "onboarded") closeModals();
+    else if ($("onboardBack").classList.contains("open")) renderOnboarding();
+  } catch (err) {
+    showToast("Could not save setup preference. Please try again.");
+  } finally {
+    obBusy = false;
+  }
+}
 function renderOnboarding() {
   const S = ST.settings;
   const box = $("obContent");
@@ -1190,7 +1209,7 @@ function renderOnboarding() {
     ].forEach(([v, title, desc]) => {
       const b = mk("button", "ob-opt" + (S.glass === v ? " active" : ""));
       b.append(mk("strong", "", title), mk("span", "", desc));
-      b.onclick = async () => { await window.argon.saveSetting("glass", v); renderOnboarding(); };
+      b.onclick = () => saveOnboardingSetting("glass", v);
       $("obGlass").append(b);
     });
     [
@@ -1200,7 +1219,7 @@ function renderOnboarding() {
     ].forEach(([v, title, desc]) => {
       const b = mk("button", "ob-opt" + (S.theme === v ? " active" : ""));
       b.append(mk("strong", "", title), mk("span", "", desc));
-      b.onclick = async () => { await window.argon.saveSetting("theme", v); renderOnboarding(); };
+      b.onclick = () => saveOnboardingSetting("theme", v);
       $("obTheme").append(b);
     });
   } else if (obStep === 1) {
@@ -1225,7 +1244,7 @@ function renderOnboarding() {
     ].forEach(([v, title, desc]) => {
       const b = mk("button", "ob-opt" + (S.searchEngine === v ? " active" : ""));
       b.append(mk("strong", "", title), mk("span", "", desc));
-      b.onclick = async () => { await window.argon.saveSetting("searchEngine", v); renderOnboarding(); };
+      b.onclick = () => saveOnboardingSetting("searchEngine", v);
       $("obEng").append(b);
     });
   } else if (obStep === 3) {
@@ -1243,9 +1262,9 @@ function renderOnboarding() {
     });
   }
 }
-$("obNext").onclick = async () => { if (obStep < 4) { obStep++; renderOnboarding(); } else { await window.argon.saveSetting("onboarded", true); closeModals(); } };
-$("obPrev").onclick = () => { if (obStep > 0) { obStep--; renderOnboarding(); } };
-$("obSkip").onclick = async () => { await window.argon.saveSetting("onboarded", true); closeModals(); };
+$("obNext").onclick = async () => { if (obBusy) return; if (obStep < 4) { obStep++; renderOnboarding(); } else { await saveOnboardingSetting("onboarded", true); } };
+$("obPrev").onclick = () => { if (!obBusy && obStep > 0) { obStep--; renderOnboarding(); } };
+$("obSkip").onclick = () => saveOnboardingSetting("onboarded", true);
 
 /* Drawer Panel */
 function openDrawer(kind) {
