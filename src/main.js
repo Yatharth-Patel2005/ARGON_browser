@@ -811,7 +811,7 @@ function attachShortcuts(wc) {
     if (input.alt && k === "arrowleft") { event.preventDefault(); const v = views.get(state.activeTabId); if (v && v.webContents.navigationHistory.canGoBack()) v.webContents.navigationHistory.goBack(); return; }
     if (input.alt && k === "arrowright") { event.preventDefault(); const v = views.get(state.activeTabId); if (v && v.webContents.navigationHistory.canGoForward()) v.webContents.navigationHistory.goForward(); return; }
     if ((mod && (k === "k" || k === "l")) || (input.alt && k === "d")) { event.preventDefault(); mainWin.webContents.send("argon:command", "palette"); return; }
-    if (mod && !input.shift && (k === "t" || k === "n")) { event.preventDefault(); createTab("argon://newtab", { active: true }); return; }
+    if (mod && !input.shift && (k === "t" || k === "n")) { event.preventDefault(); createTabFromActive("argon://newtab", { active: true }); return; }
     if (mod && !input.shift && k === "o") { event.preventDefault(); openPdfFileDialog(); return; }
     if (mod && input.shift && k === "n") { event.preventDefault(); createTab("argon://newtab", { active: true, isPrivate: true }); return; }
     if ((mod && input.shift && k === "t") || (mod && !input.shift && k === "z" && wc === mainWin.webContents && !input.isAutoRepeat && !chromeEditing)) { event.preventDefault(); reopenClosedTab(); return; }
@@ -845,7 +845,7 @@ function attachShortcuts(wc) {
     if (mod && !input.shift && k === "d") { event.preventDefault(); toggleBookmarkForActive(); return; }
     if (mod && !input.shift && k === "h") { event.preventDefault(); mainWin.webContents.send("argon:command", "panel", "history"); return; }
     if (mod && k === "j") { event.preventDefault(); mainWin.webContents.send("argon:command", "panel", "downloads"); return; }
-    if (mod && k === "u") { event.preventDefault(); const t = getTargetWebTab(); if (t) createTab("view-source:" + t.url, { active: true }); return; }
+    if (mod && k === "u") { event.preventDefault(); const t = getTargetWebTab(); if (t) createTab("view-source:" + t.url, { active: true, isPrivate: t.isPrivate }); return; }
     if (mod && !input.shift && k === "p") { event.preventDefault(); const v = views.get(state.activeTabId); if (v) v.webContents.print(); return; }
     if (mod && input.shift && k === "h") { event.preventDefault(); startHideElement(); return; }
     if (mod && input.shift && k === "p") { event.preventDefault(); togglePiP(); return; }
@@ -946,6 +946,11 @@ function createViewForTab(tab) {
   views.set(tab.id, v);
   tab.sleeping = false;
   return v;
+}
+
+function createTabFromActive(url, opts = {}) {
+  const active = state.tabs.find(tab => tab.id === state.activeTabId);
+  return createTab(url, { ...opts, isPrivate: opts.isPrivate ?? !!active?.isPrivate });
 }
 
 function createTab(url = "argon://newtab", opts = {}) {
@@ -1667,7 +1672,7 @@ setInterval(() => {
 ipcMain.handle("argon:getState", () => publicState());
 ipcMain.handle("argon:getRamUsage", () => getRamUsageMB());
 ipcMain.handle("argon:freeRamNow", () => freeRamNow());
-ipcMain.handle("argon:createTab", (_, url, opts) => createTab(url, opts));
+ipcMain.handle("argon:createTab", (_, url, opts) => createTabFromActive(url, opts));
 ipcMain.handle("argon:navigateTab", (_, id, url) => navigateTab(id, url));
 ipcMain.handle("argon:activateTab", (_, id) => activateTab(id));
 ipcMain.handle("argon:closeTab", (_, id) => closeTab(id));

@@ -722,6 +722,8 @@ $("toolsBtn").onclick = e => {
     { label: "Translate Page", run: () => window.argon.translatePage(false) },
     { label: "Picture-in-Picture (Ctrl+Shift+P)", run: () => window.argon.togglePiP() },
     { label: "Bookmarks (Ctrl+D)", run: () => openDrawer("bookmarks") },
+    { label: "New Private Tab (Ctrl+Shift+N)", run: () => runBarCommand("private") },
+    { label: "New Regular Tab", run: () => window.argon.createTab("argon://newtab", { active: true, isPrivate: false }) },
     { label: "Recently closed tabs", run: () => openDrawer("closed") },
     { label: "Site zoom settings", run: () => openDrawer("zoom") },
     { label: "Search providers and shortcuts", run: () => openDrawer("searchConfig") },

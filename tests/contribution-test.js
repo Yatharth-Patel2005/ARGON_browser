@@ -15,3 +15,17 @@ vm.runInContext('recordHistory({url:"https://secret.example",isPrivate:true});re
 assert.equal(ctx.state.history.length,1);assert.equal(ctx.state.history[0].title,"Updated");
 assert.ok(chrome.includes('r.onclick = () => executeNtSuggestion(it)'));
 console.log("Contribution logic checks passed: URL encoding, template validation, private history exclusion, de-duplication and click handler");
+
+ctx.createTab = (url, opts) => ({ url, ...opts });
+ctx.state.tabs = [{ id: 1, isPrivate: true }, { id: 2, isPrivate: false }];
+vm.runInContext(extract(main, "function createTabFromActive(", "function createTab(url"), ctx);
+ctx.state.activeTabId = 1;
+const child = ctx.createTabFromActive("https://private.example");
+assert.equal(child.isPrivate, true);
+ctx.recordHistory(child);
+assert.equal(ctx.state.history.some(entry => entry.url === child.url), false);
+assert.equal(ctx.createTabFromActive("argon://newtab", { isPrivate: false }).isPrivate, false);
+ctx.state.activeTabId = 2;
+assert.equal(ctx.createTabFromActive("https://example.com").isPrivate, false);
+assert.equal(ctx.createTabFromActive("argon://newtab", { isPrivate: true }).isPrivate, true);
+console.log("Child tab privacy inheritance and explicit regular/private mode checks passed");
