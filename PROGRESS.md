@@ -9,7 +9,7 @@
 - [x] Recorded isolation rules and phase gates in PROJECT_CONTEXT.md and this file on development.
 
 ## Current status
-Phase 1 approved and Phase 2 static audit complete; wait for Yatharth's explicit approval before Phase 3. No original-repository writes, PRs, application source modifications, builds, releases, installer changes, or runtime tests performed.
+Phases 3–6 authorized without intermediate approvals on 2026-12-10. Release-specific work and build completed to the extent described below; Windows native validation, full security remediation and actual benchmarks remain outstanding. No original-repository writes or PRs.
 
 ## Outstanding verification
 - Before running code, verify local checkout remotes, app identity/profile isolation, and any publish script/workflow destinations.
@@ -25,4 +25,15 @@ Phase 1 approved and Phase 2 static audit complete; wait for Yatharth's explicit
 - [x] Identified plausible onboarding input hit-testing and state initialization hypotheses; runtime cause unverified.
 - [ ] Dependency advisory scan timed out; no advisory inventory.
 - [ ] Windows onboarding repro, actual resource benchmarks, installer/profile isolation tests deferred to approved later phases and Windows environment.
-- [ ] Phase 3 approval pending. No app source modifications, PRs, builds, tags/releases or upstream writes.
+- [x] Phase 3–6 authorization received; no PR/release publication authorized.
+
+## 2026-12-10 — Phases 3–6
+- [x] Created dev/v0.6.2 from exact release tag; final verified remote commit 9c43cde58efc3561dc4068ee87aa3174eca67b39, 6 commits ahead of tag. Main still identical to upstream.
+- [x] Reproduced duplicate onboarding reset with VM test before patch; corrected state handling and explicit no-drag modal regions. Native Windows symptom remains unverified.
+- [x] Improved view cleanup, idle-tab policies and redundant DOM scanning. Original alpha 9/9 and four supplemental suites passed locally and in Windows CI. No benchmark numbers.
+- [x] Separate product/app ID, executable, userData/sessionData, installer name, update channel, disabled publisher. Local build blocked by missing Wine after Windows Electron archive downloaded; Windows runner built final installer successfully.
+- [x] Windows CI run 48573312887 succeeded on exact final commit; artifact ArgonDev-Windows (ID 16417213595, 85,722,586 bytes, expires 2026-12-17). Artifact ZIP includes installer and SHA256.txt; no release created. https://github.com/Yatharth-Patel2005/ARGON_browser/actions/runs/48573312887
+- [x] npm audit retry succeeded: 24 vulnerable dependency entries (1 critical, 12 high, 11 moderate); advisory counts are not proven app exploits. Electron 35 is unsupported. Major dependency upgrades and privacy/security hardening remain outstanding. Development-only build, not daily-use or production safe.
+- [x] Three isolated candidate branches, each one commit ahead of tag: fix/onboarding-v0.6.2, fix/tab-lifecycle-v0.6.2, perf/cosmetic-scan-v0.6.2. PR_DRAFTS.md prepared, no PR opened.
+- [x] CONTRIBUTION_REPORT.md and BENCHMARK_PLAN.md on release branch.
+- [ ] Windows 11 native input, installation/uninstallation, simultaneous profile isolation, browsing regression and full performance comparison not performed. Use disposable VM; avoid credentials and untrusted browsing until engine and security remediation verified.
