@@ -396,7 +396,7 @@ function render() {
   $("updateBanner").hidden = !showUpd;
   if (showUpd) {
     $("updTitle").textContent = upd.downloading ? `Downloading v${upd.latestVersion}... ${upd.progress}%` : `New version v${upd.latestVersion} available`;
-    $("updDownloadBtn").textContent = upd.downloading ? `${upd.progress}%` : (upd.downloadedPath ? "Install .exe" : "Download .exe");
+    $("updDownloadBtn").textContent = upd.downloading ? `${upd.progress}%` : (upd.downloadedPath ? "View release" : "View release");
   }
 
   // Folded rail active Space badge
@@ -979,7 +979,7 @@ const SETTINGS_SECTIONS = {
     ["httpsFirst", "Try HTTPS first", "Automatically upgrade http:// addresses to https://", "toggle"],
     ["blockNotifications", "Block notification prompts", "Automatically deny website notification popups", "toggle"],
     ["clearData", "Clear browsing data", "Wipe cookies, HTTP cache, site storage, and local history across all Spaces", "btn", "Clear All Data", () => window.argon.clearBrowsingData()],
-    ["codingAgents", "Let coding agents use Argon", "Enables Chromium Remote Debugging (port 9222) on next restart", "toggle"]
+    ["codingAgents", "Let coding agents use Argon", "Enables Chromium Remote Debugging (port 9223) on next restart", "toggle"]
   ],
   "Extensions": [
     ["openCws", "Browse Chrome Web Store", "Open Chrome Web Store in Argon — an 'Add' button appears on any extension page", "btn", "Open Store", () => window.argon.openChromeWebStore()],
@@ -1000,7 +1000,7 @@ const SETTINGS_SECTIONS = {
   ],
   "Shortcuts": [],
   "About": [
-    ["updCheck", "Check for Updates", "Current version: v0.6.2 — check GitHub Releases for a newer .exe installer", "btn", "Check Updates", () => window.argon.checkForUpdates(false)],
+    ["updCheck", "Check for Updates", "Development build — check your fork for updates", "btn", "Check Updates", () => window.argon.checkForUpdates(false)],
     ["ghRepo", "GitHub Repository", "https://github.com/Jaimintrv21/ARGON_browser — Source code, releases & roadmap", "btn", "Open GitHub", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser", { active: true })],
     ["ghRel", "Releases & Updates", "Download the latest Argon Windows .exe installer on GitHub", "btn", "View Releases", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser/releases", { active: true })],
     ["reOnboard", "First-run onboarding", "Run the Argon welcome and setup wizard again", "btn", "Run Onboarding", () => openOnboarding()],

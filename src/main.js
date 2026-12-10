@@ -6,8 +6,15 @@ const http = require("http");
 const zlib = require("zlib");
 
 const APP_VERSION = require("../package.json").version || "0.6.1";
-const GITHUB_REPO = "Jaimintrv21/ARGON_browser";
-const USER_DATA = app.getPath("userData");
+const GITHUB_REPO = "Yatharth-Patel2005/ARGON_browser";
+// Set identity before reading any state or initializing a Chromium session.
+app.setName("Argon Dev");
+if (process.platform === "win32") app.setAppUserModelId("com.yatharth.argon.dev");
+const USER_DATA = path.join(app.getPath("appData"), "Argon Dev");
+const SESSION_DATA = path.join(USER_DATA, "sessions");
+fs.mkdirSync(SESSION_DATA, { recursive: true });
+app.setPath("userData", USER_DATA);
+app.setPath("sessionData", SESSION_DATA);
 const DATA_FILE = path.join(USER_DATA, "argon-state.json");
 const EXT_DIR = path.join(USER_DATA, "extensions");
 
@@ -22,7 +29,7 @@ app.commandLine.appendSwitch("force-webrtc-ip-handling-policy", "disable_non_pro
 try {
   if (fs.existsSync(DATA_FILE)) {
     const pre = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
-    if (pre?.settings?.codingAgents) app.commandLine.appendSwitch("remote-debugging-port", "9222");
+    if (pre?.settings?.codingAgents) app.commandLine.appendSwitch("remote-debugging-port", "9223");
   }
 } catch (e) {}
 
@@ -430,57 +437,10 @@ async function checkForUpdates(silent = true) {
 }
 
 function downloadUpdateExe() {
-  const u = state.updateInfo;
-  if (!u.downloadUrl) {
-    if (u.htmlUrl) createTab(u.htmlUrl, { active: true });
-    return;
-  }
-  if (u.downloading) return;
-  const fileName = `Argon-Setup-${u.latestVersion || "latest"}.exe`;
-  const destPath = path.join(app.getPath("downloads"), fileName);
-  u.downloading = true;
-  u.progress = 0;
-  broadcastState(true);
-
-  const follow = (url, redirects = 0) => {
-    if (redirects > 6) { u.downloading = false; broadcastState(true); toast("Update download failed"); return; }
-    const mod = url.startsWith("https:") ? https : http;
-    mod.get(url, { headers: { "User-Agent": `ArgonBrowser/${APP_VERSION}` } }, res => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        return follow(new URL(res.headers.location, url).toString(), redirects + 1);
-      }
-      if (res.statusCode !== 200) {
-        u.downloading = false; broadcastState(true); toast(`Download failed (HTTP ${res.statusCode})`); return;
-      }
-      const total = parseInt(res.headers["content-length"] || "0", 10);
-      let received = 0;
-      const file = fs.createWriteStream(destPath);
-      res.on("data", chunk => {
-        received += chunk.length;
-        file.write(chunk);
-        if (total > 0) {
-          const pct = Math.min(99, Math.round((100 * received) / total));
-          if (pct !== u.progress) {
-            u.progress = pct;
-            if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("argon:updateProgress", pct);
-          }
-        }
-      });
-      res.on("end", () => {
-        file.end(() => {
-          u.downloading = false;
-          u.progress = 100;
-          u.downloadedPath = destPath;
-          broadcastState(true);
-          toast(`Downloaded ${fileName} — launching installer...`);
-          shell.openPath(destPath);
-        });
-      });
-    }).on("error", () => {
-      u.downloading = false; broadcastState(true); toast("Update download error");
-    });
-  };
-  follow(u.downloadUrl);
+  // Development builds never execute downloaded installers. The fork's release page
+  // is the only supported manual update destination.
+  createTab(`https://github.com/${GITHUB_REPO}/releases`, { active: true });
+  toast("Review the development release before downloading or installing.");
 }
 
 function extractCrxOrZip(buf, destDir) {

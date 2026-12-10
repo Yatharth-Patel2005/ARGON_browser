@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   build-windows:
+    if: github.repository == 'Jaimintrv21/ARGON_browser'
     runs-on: windows-latest
     steps:
       - name: Checkout repository

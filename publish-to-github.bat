@@ -1,4 +1,3 @@
 @echo off
-cd /d "%~dp0"
-powershell -ExecutionPolicy Bypass -File "%~dp0publish-to-github.ps1"
-pause
+echo Publishing is disabled for Argon Dev.
+exit /b 1
