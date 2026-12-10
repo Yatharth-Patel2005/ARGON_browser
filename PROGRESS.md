@@ -21,3 +21,16 @@ Compare Windows startup time, CPU and memory on the same hardware before drawing
 Custom CSS is editable in Page Tools or through the address bar command. It is saved locally per HTTP(S) origin and applies to regular tabs only. To remove it, save the editor empty.
 
 Network filters resolve request tabs by web-contents ID. The existing per-site Shield pause now also covers popup filtering. This change has no measured performance result or new filter-list coverage. Profiles, automatic closing and the advanced integrations are pending.
+
+## Local profiles and tracking protection
+
+Page Tools → Browser profiles switches among Personal, Work and School by restarting the app. Personal retains the existing user-data directory. Work and School have separate application and Chromium storage. A normal shortcut launch opens Personal. Profile switching closes tabs. Native switching, sign-in isolation and packaged behavior still need interactive testing.
+
+Auto-close already exists in Performance settings as Never, 12 hours, 24 hours or 7 days. Cross-origin tracking ping blocking is optional and follows site Shield exceptions.
+
+## Advanced integration dependencies
+
+- Passkeys and biometrics need a verified WebAuthn flow with a Windows Hello authenticator, a secure relying-party origin, user consent and cancellation tests.
+- Native password management needs a supported credential provider with origin-bound autofill and user-mediated access. OS encryption of a password file alone does not supply that integration.
+- Encrypted sync and handoff need device enrollment, authenticated key exchange, recovery and revocation, and a transport for encrypted records. Current folder sync is plaintext. Never include private tabs or credentials in handoff.
+- Coding-agent integration requires selecting a provider and authentication method, a scoped workspace and user control over edits and command execution.

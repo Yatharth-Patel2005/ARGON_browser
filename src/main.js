@@ -10,7 +10,12 @@ const GITHUB_REPO = "Yatharth-Patel2005/ARGON_browser";
 // Set identity before reading any state or initializing a Chromium session.
 app.setName("Argon Dev");
 if (process.platform === "win32") app.setAppUserModelId("com.yatharth.argon.dev");
-const USER_DATA = path.join(app.getPath("appData"), "Argon Dev");
+const profileRoot = path.join(app.getPath("appData"), "Argon Dev");
+const profileNames = ["Personal", "Work", "School"];
+const profileArg = process.argv.find(arg => arg.startsWith("--argon-profile="));
+const requestedProfile = profileArg?.slice("--argon-profile=".length);
+const activeProfile = profileNames.includes(requestedProfile) ? requestedProfile : "Personal";
+const USER_DATA = activeProfile === "Personal" ? profileRoot : path.join(profileRoot, "profiles", activeProfile);
 const SESSION_DATA = path.join(USER_DATA, "sessions");
 fs.mkdirSync(SESSION_DATA, { recursive: true });
 app.setPath("userData", USER_DATA);
@@ -90,6 +95,7 @@ const DEFAULT_SETTINGS = {
   darkenLightPages: false,
   translateLang: "en",
   adBlock: true,
+  blockThirdPartyPings: false,
   cosmeticAdBlock: true,
   autoRejectCookies: true,
   blockThirdPartyCookies: true,
@@ -597,6 +603,13 @@ function configureSession(ses, isPrivate = false) {
   });
 
   ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (details, cb) => {
+    if (state.settings.blockThirdPartyPings && details.resourceType === "ping") {
+      const tab = tabForWebContentsId(details.webContentsId);
+      const pageOrigin = styleOrigin(tab?.url);
+      if (pageOrigin && !isAdBlockPaused(tab) && pageOrigin !== styleOrigin(details.url)) {
+        return cb({ cancel: true });
+      }
+    }
     if (state.settings.adBlock && details.resourceType !== "mainFrame") {
       const tab = details.webContentsId ? tabForWebContentsId(details.webContentsId) : null;
       if (!isAdBlockPaused(tab) && isAdOrTracker(details.url)) {
@@ -670,6 +683,7 @@ function extractUnreadCount(title) {
 
 function publicState() {
   return {
+    activeProfile, profileNames,
     spaces: state.spaces,
     currentSpace: state.currentSpace,
     settings: state.settings,
@@ -1735,6 +1749,13 @@ setInterval(() => {
 }, 45000);
 
 // IPC Handlers
+ipcMain.handle("argon:switchProfile", (event, name) => {
+  if (event.sender !== mainWin?.webContents || !profileNames.includes(name) || name === activeProfile) return;
+  if (!savePersisted(true)) throw new Error("Could not save the current profile");
+  const args = process.argv.slice(1).filter(arg => !arg.startsWith("--argon-profile="));
+  app.relaunch({ args: [...args, "--argon-profile=" + name] });
+  app.quit();
+});
 ipcMain.handle("argon:getState", () => publicState());
 ipcMain.handle("argon:getRamUsage", () => getRamUsageMB());
 ipcMain.handle("argon:freeRamNow", () => freeRamNow());

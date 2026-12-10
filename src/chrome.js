@@ -734,6 +734,7 @@ $("toolsBtn").onclick = e => {
     { label: "New Regular Tab", run: () => window.argon.createTab("argon://newtab", { active: true, isPrivate: false }) },
     { label: "Recently closed tabs", run: () => openDrawer("closed") },
     { label: "Custom CSS for this site", run: () => openDrawer("siteStyle") },
+    { label: "Browser profiles", run: () => openDrawer("profiles") },
     { label: "Site zoom settings", run: () => openDrawer("zoom") },
     { label: "Search providers and shortcuts", run: () => openDrawer("searchConfig") },
     { label: "History (Ctrl+H)", run: () => openDrawer("history") },
@@ -998,6 +999,7 @@ const SETTINGS_SECTIONS = {
   ],
   "Privacy & Ad Blocker": [
     ["adBlock", "Ad, Pop-up & Tracker Blocker", "Blocks website ads, pop-unders, redirect ads, tracking pixels & video ads", "toggle"],
+    ["blockThirdPartyPings", "Block cross-origin tracking pings", "Block background beacons sent to another origin. Pausing Shield for a site allows its pings.", "toggle"],
     ["cosmeticAdBlock", "Cosmetic ad hiding & YouTube ad skip", "Removes ad overlays, sponsored blocks, and skips YouTube ads smoothly", "toggle"],
     ["autoRejectCookies", "Auto-reject non-essential cookie popups", "Automatically declines tracking cookies on consent banners without accepting all", "toggle"],
     ["blockThirdPartyCookies", "Block third-party tracking cookies", "Prevents cross-site tracking cookies while keeping site logins working", "toggle"],
@@ -1347,6 +1349,19 @@ function openDrawer(kind) {
       $("panelTitle").textContent="Recently closed"; act.hidden=false; act.textContent="Clear";
       act.onclick=async()=>{await window.argon.clearClosed();closeModals();};
       body.replaceChildren(...(ST.closedStack||[]).map((t,i)=>{const b=mk("button","chip-btn",t.title||t.url);b.title=t.url;b.onclick=()=>{closeModals();window.argon.reopenClosed(i);};return b;}));
+    } else if (kind === "profiles") {
+      $("panelTitle").textContent = "Browser profiles";
+      body.replaceChildren(mk("p", "", "Each profile has its own history, cookies, extensions and settings."));
+      for (const name of ST.profileNames) {
+        const button = mk("button", "chip-btn", name === ST.activeProfile ? name + " (current)" : name);
+        button.disabled = name === ST.activeProfile;
+        button.onclick = () => {
+          if (confirm("Close all tabs and restart in " + name + "? Save any unfinished work first.")) {
+            window.argon.switchProfile(name).catch(() => showToast("Could not switch profiles"));
+          }
+        };
+        body.append(button);
+      }
     } else if (kind === "siteStyle") {
       $("panelTitle").textContent = "Custom CSS for this site";
       const tab = ST.tabs.find(t => t.id === ST.activeTabId);
