@@ -27,5 +27,9 @@ Last updated: 2026-12-10 (IST)
 5. Independent Windows installer, app identity and user-data isolation; test existing/new features and report gaps.
 6. Changelog, technical contribution report and individual PR-ready branches; no submission without approval.
 
+## Phase 2 audit baseline decision
+- Development still contains v0.6.0 application source. Fork and upstream v0.6.2 tag match at 0156771a7434adac8fa69402036f7ba0a24e8517; comparison found no common ancestor with initial baseline. Use a dedicated v0.6.2-based branch for release-specific work only after Phase 3 approval; do not rewrite history.
+- AUDIT_SUMMARY.md records public-safe findings; private audit report provides detailed evidence and test plan. No runtime results are claimed. Establish independent identity and disposable profile before launching any build.
+
 ## Session handoff
 Read PROGRESS.md first before continuing. Do not skip phase approval gates.
