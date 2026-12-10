@@ -125,6 +125,8 @@ function resolveUrl(q) {
   if (eng === "brave") return "https://search.brave.com/search?q=" + encodeURIComponent(q);
   if (eng === "bing") return "https://www.bing.com/search?q=" + encodeURIComponent(q);
   if (eng === "kagi") return "https://kagi.com/search?q=" + encodeURIComponent(q);
+  const custom = ST?.settings?.customProviders?.find(x => "custom:" + x.kw === eng);
+  if (custom) return custom.url.replace("%s", encodeURIComponent(q));
   if (eng === "custom" && ST?.settings?.customSearchUrl) return ST.settings.customSearchUrl.replace("%s", encodeURIComponent(q));
   return "https://duckduckgo.com/?q=" + encodeURIComponent(q);
 }
@@ -720,6 +722,9 @@ $("toolsBtn").onclick = e => {
     { label: "Translate Page", run: () => window.argon.translatePage(false) },
     { label: "Picture-in-Picture (Ctrl+Shift+P)", run: () => window.argon.togglePiP() },
     { label: "Bookmarks (Ctrl+D)", run: () => openDrawer("bookmarks") },
+    { label: "Recently closed tabs", run: () => openDrawer("closed") },
+    { label: "Site zoom settings", run: () => openDrawer("zoom") },
+    { label: "Search providers and shortcuts", run: () => openDrawer("searchConfig") },
     { label: "History (Ctrl+H)", run: () => openDrawer("history") },
     { label: "Downloads (Ctrl+J)", run: () => openDrawer("downloads") },
     { label: "Fullscreen (F11)", run: () => window.argon.winControl("fullscreen") },
@@ -969,6 +974,7 @@ const SETTINGS_SECTIONS = {
   ],
   "Browsing & Page Tools": [
     ["searchEngine", "Default search engine", "Used by the New Tab bar and Ctrl+K / Ctrl+L Command Bar", "seg", [["duckduckgo", "DuckDuckGo"], ["google", "Google"], ["brave", "Brave"], ["bing", "Bing"], ["kagi", "Kagi"]]],
+    ["customProviders", "Manage search providers and shortcuts", "Add, edit or remove search URL templates and choose a default", "btn", "Manage", () => openDrawer("searchConfig")],
     ["searchSuggestions", "Live search suggestions", "Show autocomplete suggestions while typing", "toggle"],
     ["darkenLightPages", "Darken pages that stay light", "Force dark appearance on light-only sites", "toggle"],
     ["translateLang", "Translate target language", "Language used when translating pages", "seg", [["en", "English"], ["hi", "Hindi"], ["es", "Spanish"], ["fr", "French"], ["de", "German"]]],
@@ -1278,6 +1284,19 @@ $("obPrev").onclick = () => { if (!obBusy && obStep > 0) { obStep--; renderOnboa
 $("obSkip").onclick = () => saveOnboardingSetting("onboarded", true);
 
 /* Drawer Panel */
+function renderDownloads() {
+  const body = $("panelBody");
+  body.replaceChildren(...(ST.downloads.length ? ST.downloads.map(d => {
+    const row=mk("div","prow"); const info=mk("div","");
+    const pct=d.total>0?Math.round(100*d.received/d.total)+"%":"";
+    const eta=d.speed>0&&d.total>d.received?Math.ceil((d.total-d.received)/d.speed)+"s remaining":"";
+    info.append(mk("strong","",d.filename),mk("div","",d.state+" "+pct+" "+Math.round(d.received/1024)+" KB / "+Math.round(d.total/1024)+" KB "+Math.round((d.speed||0)/1024)+" KB/s "+eta));
+    row.append(info);
+    const actions=d.state==="completed"?["open","reveal"]:d.state==="paused"?["resume","cancel"]:d.state==="progressing"?["pause","cancel"]:["retry","resume","cancel"];
+    for(const action of actions){const b=mk("button","chip-btn",action);b.onclick=()=>window.argon.downloadAction(d.id,action);row.append(b);}
+    return row;
+  }) : [mk("p","","No downloads yet")]));
+}
 function openDrawer(kind) {
   openModal("panelBack", () => {
     const body = $("panelBody"), act = $("panelAction"); act.hidden = true;
@@ -1289,20 +1308,55 @@ function openDrawer(kind) {
         r.onclick = () => { closeModals(); window.argon.createTab(b.url, { active: true }); }; return r;
       }) : [mk("div", "prow", "No bookmarks yet. Press Ctrl+D on any page.")]));
     } else if (kind === "history") {
-      $("panelTitle").textContent = "History (Local Only)"; act.hidden = false; act.textContent = "Clear History";
-      act.onclick = () => { window.argon.clearHistory(); closeModals(); };
-      body.replaceChildren(...(ST.history.length ? ST.history.map(h => {
-        const r = mk("div", "prow"); r.append(mk("span", "", h.title || h.url), mk("span", "", h.url));
-        r.onclick = () => { closeModals(); window.argon.createTab(h.url, { active: true }); }; return r;
-      }) : [mk("div", "prow", "No browsing history yet.")]));
+      $("panelTitle").textContent = "History (Local Only)";
+      const search = mk("input", "field"); search.placeholder = "Search titles or URLs";
+      search.setAttribute("aria-label", "Search history");
+      const controls = mk("div", "prow");
+      const list = mk("div", "");
+      for (const [label, since] of [["Last hour", Date.now()-3600000], ["Last day", Date.now()-86400000], ["All",0]]) {
+        const b = mk("button","chip-btn","Clear "+label); b.onclick = async () => { if (confirm("Clear "+label+" of history?")) { await window.argon.clearHistory(since); ST = await window.argon.getState(); paint(); } }; controls.append(b);
+      }
+      function paint() {
+        list.replaceChildren(); let date = "";
+        for (const h of ST.history.filter(h => ((h.title||"")+" "+h.url).toLowerCase().includes(search.value.toLowerCase()))) {
+          const day = new Date(h.visitedAt).toLocaleDateString();
+          if (date !== day) { date = day; list.append(mk("h4","",day)); }
+          const row = mk("div","prow"), open = mk("button","chip-btn",h.title||h.url);
+          open.title=h.url; open.onclick=()=>{closeModals();window.argon.createTab(h.url,{active:true});};
+          row.append(open,mk("span","",new Date(h.visitedAt).toLocaleTimeString()),btn("close","Remove history entry",async()=>{await window.argon.removeHistory(h.url); ST=await window.argon.getState();paint();})); list.append(row);
+        }
+        if (!list.children.length) list.append(mk("p","","No matching history"));
+      }
+      search.oninput=paint; body.replaceChildren(search,controls,list); paint();
     } else if (kind === "downloads") {
-      $("panelTitle").textContent = "Downloads";
-      body.replaceChildren(...(ST.downloads.length ? ST.downloads.map(d => {
-        const r = mk("div", "prow"); const pct = d.total > 0 ? Math.round((100 * d.received) / d.total) + "%" : d.state;
-        r.append(mk("span", "", d.filename), mk("span", "", d.state === "completed" ? "Open" : pct));
-        r.onclick = () => { if (d.savePath) window.argon.openDownload(d.savePath); };
-        r.oncontextmenu = e => { e.preventDefault(); if (d.savePath) window.argon.showDownload(d.savePath); }; return r;
-      }) : [mk("div", "prow", "No downloads yet.")]));
+      $("panelTitle").textContent = "Downloads"; act.hidden=false; act.textContent="Clear finished";
+      act.onclick=async()=>{await window.argon.clearDownloads();};
+      renderDownloads();
+    } else if (kind === "closed") {
+      $("panelTitle").textContent="Recently closed"; act.hidden=false; act.textContent="Clear";
+      act.onclick=async()=>{await window.argon.clearClosed();closeModals();};
+      body.replaceChildren(...(ST.closedStack||[]).map((t,i)=>{const b=mk("button","chip-btn",t.title||t.url);b.title=t.url;b.onclick=()=>{closeModals();window.argon.reopenClosed(i);};return b;}));
+    } else if (kind === "zoom") {
+      $("panelTitle").textContent="Website zoom";
+      const row=mk("div","prow"); const active=ST.tabs.find(t=>t.id===ST.activeTabId); row.append(mk("span","","Current: "+Math.round((active?.zoom||ST.zoomFactors?.[(()=>{try{return new URL(active?.url).hostname}catch{return ""}})()]||1)*100)+"%")); for(const [label,delta] of [["−",-.1],["100%",0],["+",.1]]) {const b=mk("button","chip-btn",label);b.onclick=()=>window.argon.zoom(delta);row.append(b);}
+      body.replaceChildren(row,...Object.entries(ST.zoomFactors||{}).map(([host,factor])=>{const r=mk("div","prow");r.append(mk("span","",host+" "+Math.round(factor*100)+"%"),btn("close","Reset",async()=>{await window.argon.resetSiteZoom(host);ST=await window.argon.getState();openDrawer("zoom");}));return r;}));
+    } else if (kind === "searchConfig") {
+      $("panelTitle").textContent="Search engines and shortcuts";
+      const providers=structuredClone(ST.settings.customProviders||[]), shortcuts=structuredClone(ST.siteShortcuts||[]);
+      const select=mk("select","field");
+      const paint=()=>{
+        select.replaceChildren(...[["duckduckgo","DuckDuckGo"],["google","Google"],["bing","Bing"],["brave","Brave"],["kagi","Kagi"],...providers.map(x=>["custom:"+x.kw,x.name])].map(([id,name])=>{const o=mk("option","",name);o.value=id;return o;}));select.value=ST.settings.searchEngine;
+        body.replaceChildren(mk("label","","Default provider"),select);
+        for (const [label,arr] of [["Custom providers",providers],["Site shortcuts",shortcuts]]) {
+          body.append(mk("h3","",label));
+          for (const item of arr) {
+            const row=mk("div","prow"); for (const key of ["name","kw","url"]) {const field=mk("input","field");field.value=item[key];field.setAttribute("aria-label",key);field.oninput=()=>item[key]=field.value;row.append(field);}
+            row.append(btn("close","Remove",()=>{arr.splice(arr.indexOf(item),1);paint();}));body.append(row);
+          }
+          const add=mk("button","chip-btn","Add "+label);add.onclick=()=>{arr.push({name:"",kw:"",url:"https://example.com/?q=%s"});paint();};body.append(add);
+        }
+        const save=mk("button","chip-btn","Save search configuration");save.onclick=async()=>{if(await window.argon.saveSearchConfig({providers,shortcuts})){await window.argon.saveSetting("searchEngine",select.value||"duckduckgo");closeModals();}else showToast("Enter unique keywords, names and HTTPS templates containing %s");};body.append(save);
+      };paint();
     }
   });
 }
@@ -1517,7 +1571,9 @@ setInterval(async () => {
   }
 }, 4000);
 
-window.argon.onState(s => { ST = s; scheduleRender(); });
+window.argon.onState(s => { ST = s; if ($("panelBack").classList.contains("open") && $("panelTitle").textContent === "Downloads") renderDownloads(); scheduleRender(); });
+document.addEventListener("focusin",e=>window.argon.chromeEditing(!!e.target.closest("input,textarea,[contenteditable=true]")));
+document.addEventListener("focusout",()=>window.argon.chromeEditing(false));
 window.argon.onCommand((cmd, payload) => {
   if (cmd === "palette") openPalette();
   else if (cmd === "find") openFindBar();

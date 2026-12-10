@@ -629,3 +629,7 @@ body[data-rounded-card="false"] .page-card { border-radius: 0; border: none; }
 /* Frameless window: suggestion controls must receive pointer events. */
 .nt-center, .nt-suggest, .nt-srow { -webkit-app-region: no-drag; }
 .nt-srow { width: 100%; background: transparent; border: 0; font-family: inherit; text-align: left; }
+
+.backdrop.open, .backdrop.open .card, .backdrop.open button, .backdrop.open input { -webkit-app-region: no-drag; }
+.panel-body .prow { flex-wrap: wrap; }
+.panel-body .prow .field { min-width: 100px; flex:1; }

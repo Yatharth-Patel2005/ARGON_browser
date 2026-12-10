@@ -1,0 +1,17 @@
+const fs=require("node:fs"), vm=require("node:vm"), assert=require("node:assert/strict");
+const main=fs.readFileSync(require("node:path").join(__dirname,"../src/main.js"),"utf8");
+const chrome=fs.readFileSync(require("node:path").join(__dirname,"../src/chrome.js"),"utf8");
+const extract=(s,start,end)=>s.slice(s.indexOf(start),s.indexOf(end,s.indexOf(start)));
+const ctx=vm.createContext({URL,ST:{settings:{searchEngine:"custom:docs",customProviders:[{kw:"docs",url:"https://docs.example/search?q=%s"}]},siteShortcuts:[{kw:"yt",url:"https://youtube.com/results?search_query=%s"}]},state:{history:[],closedStack:[],spaces:[{id:"personal"}],currentSpace:"personal"},Date,clearTimeout(){},setTimeout(){},savePersisted(){},app:{on(){}},isInternalUrl:u=>u.startsWith("argon://")});
+vm.runInContext(extract(chrome,"function resolveUrl(","function runBarCommand("),ctx);
+assert.equal(vm.runInContext('resolveUrl("yt music & more")',ctx),"https://youtube.com/results?search_query=music%20%26%20more");
+assert.equal(vm.runInContext('resolveUrl("hello world")',ctx),"https://docs.example/search?q=hello%20world");
+assert.equal(vm.runInContext('resolveUrl("example.com")',ctx),"https://example.com");
+vm.runInContext(extract(main,"function validSearchTemplate(","ipcMain.handle(\"argon:saveSearchConfig\""),ctx);
+assert.equal(vm.runInContext('validSearchTemplate("https://example.com/?q=%s")',ctx),true);
+assert.equal(vm.runInContext('validSearchTemplate("javascript:%s")',ctx),false);
+vm.runInContext(extract(main,"let historySaveTimer;","async function syncScrollbarCssForView"),ctx);
+vm.runInContext('recordHistory({url:"https://secret.example",isPrivate:true});recordHistory({url:"https://example.com",title:"Example"});recordHistory({url:"https://example.com",title:"Updated"});',ctx);
+assert.equal(ctx.state.history.length,1);assert.equal(ctx.state.history[0].title,"Updated");
+assert.ok(chrome.includes('r.onclick = () => executeNtSuggestion(it)'));
+console.log("Contribution logic checks passed: URL encoding, template validation, private history exclusion, de-duplication and click handler");
