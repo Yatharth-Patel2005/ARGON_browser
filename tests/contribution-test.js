@@ -122,3 +122,12 @@ const paletteContext = vm.createContext({
 vm.runInContext(extract(chrome, '$("pin").onkeydown =', '\n};') + '\n};', paletteContext);
 paletteInput.onkeydown({key:"ArrowDown", preventDefault() {}});
 assert.equal(paletteContext.sel, 35);
+
+const attributes = {};
+const buttonContext = vm.createContext({
+  mk: () => ({replaceChildren() {}, setAttribute(key, value) {attributes[key] = value;}}),
+  icon: () => ({})
+});
+vm.runInContext(extract(chrome, "function btn(", "function showToast("), buttonContext);
+buttonContext.btn("close", "Remove bookmark", () => {});
+assert.equal(attributes["aria-label"], "Remove bookmark");

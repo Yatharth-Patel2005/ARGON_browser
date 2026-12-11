@@ -50,7 +50,10 @@ function mk(tag, cls, text) {
 function btn(name, title, fn, cls = "mini") {
   const b = mk("button", cls);
   b.replaceChildren(icon(name));
-  if (title) b.title = title;
+  if (title) {
+    b.title = title;
+    b.setAttribute("aria-label", title);
+  }
   b.onclick = e => { e.stopPropagation(); fn(e); };
   return b;
 }
