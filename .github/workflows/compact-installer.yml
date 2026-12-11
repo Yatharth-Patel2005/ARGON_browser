@@ -20,17 +20,17 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm test
-      - name: Build full offline x64 installer with solid compression
+      - name: Build full offline x86 installer with solid compression
         shell: pwsh
         run: |
           npm pkg set --json build.nsis.differentialPackage=false
           npm pkg set build.compression=maximum
-          npx --no-install electron-builder --win nsis --x64 --publish never
+          npx --no-install electron-builder --win nsis --ia32 --publish never
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $file = Get-Item dist/ArgonDev-Setup-0.6.2-dev.6.exe
           Write-Output "Installer bytes: $($file.Length)"
           if ($file.Length -ge 100000000) { throw "Installer exceeds download budget" }
-          $out = "ArgonDev-Compact-0.6.2-dev.6-x64.exe"
+          $out = "ArgonDev-Compact-0.6.2-dev.6-x86.exe"
           Move-Item $file.FullName $out
           $hash = (Get-FileHash $out -Algorithm SHA256).Hash
           "$hash  $out" | Out-File "$out.sha256" -Encoding ascii
