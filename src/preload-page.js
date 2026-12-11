@@ -354,19 +354,25 @@ window.addEventListener("scroll", () => {
   }, 160);
 }, { passive: true });
 
-// Two-finger swipe back at left edge
-let swipeAccum = 0, swipeReset = 0;
-window.addEventListener("wheel", (e) => {
-  if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.6 && Math.abs(e.deltaX) > 25) {
-    const el = document.scrollingElement;
-    if (el && el.scrollLeft === 0 && e.deltaX < 0) {
-      swipeAccum += e.deltaX;
-      clearTimeout(swipeReset);
-      swipeReset = setTimeout(() => { swipeAccum = 0; }, 220);
-      if (swipeAccum < -140) {
-        swipeAccum = 0;
-        ipcRenderer.send("argon:swipeBack");
-      }
-    }
+// Precision touchpads commonly emit many small wheel deltas per gesture.
+let swipeDistance = 0;
+let swipeLatched = false;
+let lastSwipeEvent = 0;
+window.addEventListener("wheel", event => {
+  if (event.ctrlKey || event.shiftKey || event.defaultPrevented ||
+      Math.abs(event.deltaX) <= Math.abs(event.deltaY) * 1.6) return;
+  const now = performance.now();
+  if (now - lastSwipeEvent > 250) { swipeDistance = 0; swipeLatched = false; }
+  lastSwipeEvent = now;
+  if (swipeLatched) return;
+  for (const el of event.composedPath()) {
+    if (!(el instanceof Element) || el.scrollWidth <= el.clientWidth + 1) continue;
+    if (el === document.scrollingElement || /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+  }
+  if (Math.sign(swipeDistance) !== Math.sign(event.deltaX)) swipeDistance = 0;
+  swipeDistance += event.deltaX * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerWidth : 1);
+  if (Math.abs(swipeDistance) >= 120) {
+    swipeLatched = true;
+    ipcRenderer.send("argon:swipeNavigate", swipeDistance < 0 ? "back" : "forward");
   }
 }, { passive: true });

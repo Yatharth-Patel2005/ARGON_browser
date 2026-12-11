@@ -83,3 +83,24 @@ assert.deepEqual(JSON.parse(JSON.stringify(saved)), [
   {url:"https://example.com/b", spaceId:"school", active:true}
 ]);
 console.log("Session serialization preserves order, spaces and selection and excludes private and credential-bearing URLs");
+
+const pageSource = fs.readFileSync(require("node:path").join(__dirname, "../src/preload-page.js"), "utf8");
+const gestures = [];
+let wheel, clock = 1000;
+vm.runInNewContext(pageSource.slice(pageSource.indexOf("// Precision touchpads")), {
+  window: {addEventListener: (_, fn) => { wheel = fn; }},
+  performance: {now: () => clock},
+  ipcRenderer: {send: (_, direction) => gestures.push(direction)}
+});
+function scroll(dx, extras = {}) {
+  clock += 10;
+  wheel({deltaX:dx, deltaY:0, deltaMode:0, composedPath:() => [], ...extras});
+}
+for (let i=0; i<60; i++) scroll(-5);
+clock += 300;
+for (let i=0; i<30; i++) scroll(5);
+clock += 300;
+scroll(-150, {ctrlKey:true});
+scroll(-150, {deltaY:170});
+assert.deepEqual(gestures, ["back", "forward"]);
+console.log("Precision touchpad deltas, momentum, pinch and vertical scrolling checks passed");

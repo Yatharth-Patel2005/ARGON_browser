@@ -239,7 +239,28 @@ window.addEventListener("click", hideCtxMenu);
 
 function openTabContextMenu(e, t) {
   e.preventDefault(); e.stopPropagation();
-  const entries = [];
+  const entries = [{ label: "Edit tab address…", run: () => {
+    openModal("panelBack", () => {
+      $("panelTitle").textContent = "Edit tab address";
+      $("panelAction").hidden = true;
+      const form = mk("form", "prow");
+      const input = mk("input", "field");
+      input.setAttribute("aria-label", "Address or search");
+      input.value = t.url.startsWith("argon://") ? "" : t.url;
+      const go = mk("button", "chip-btn", "Go");
+      form.append(input, go);
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const url = resolveUrl(input.value);
+        if (!url) return;
+        await window.argon.activateTab(t.id);
+        await window.argon.navigateTab(t.id, url);
+        closeModals();
+      };
+      $("panelBody").replaceChildren(form);
+      input.focus(); input.select();
+    });
+  } }];
   if (!t.pinned) {
     entries.push({ label: "Pin to this Space", run: () => window.argon.pinTab(t.id, true, "space", null) });
     entries.push({ label: "Pin in Every Space", run: () => window.argon.pinTab(t.id, true, "global", null) });
@@ -1036,7 +1057,7 @@ const SETTINGS_SECTIONS = {
   "About": [
     ["updCheck", "Check for Updates", "Development build — check your fork for updates", "btn", "Check Updates", () => window.argon.checkForUpdates(false)],
     ["ghRepo", "GitHub Repository", "https://github.com/Jaimintrv21/ARGON_browser — Source code, releases & roadmap", "btn", "Open GitHub", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser", { active: true })],
-    ["ghRel", "Releases & Updates", "Download the latest Argon Windows .exe installer on GitHub", "btn", "View Releases", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser/releases", { active: true })],
+    ["ghRel", "Download an Argon Dev update", "Open the Windows builds, select a successful run, then download and extract its installer ZIP.", "btn", "Get Windows installer", () => window.argon.createTab("https://github.com/Yatharth-Patel2005/ARGON_browser/actions/workflows/dev-windows.yml?query=is%3Asuccess", { active: true })],
     ["reOnboard", "First-run onboarding", "Run the Argon welcome and setup wizard again", "btn", "Run Onboarding", () => openOnboarding()],
     ["", "Argon Browser v0.6.2", "Standalone Chromium browser. Completely isolated from your other browsers — zero registry edits, zero telemetry. MIT License.", "info"]
   ]
@@ -1093,6 +1114,7 @@ function renderSettingsPage() {
         const ts = S.lastSyncAt ? ` · Last synced ${new Date(S.lastSyncAt).toLocaleTimeString()}` : "";
         finalDesc = `Live Folder: ${S.syncFolder}${ts}`;
       }
+      if (key === "updCheck") finalDesc = "Installed: " + ST.appVersion + ". Check published GitHub Releases.";
       if (key === "updCheck" && ST.updateInfo?.available) {
         finalDesc = `New version v${ST.updateInfo.latestVersion} is ready to download!`;
       }

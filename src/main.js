@@ -186,6 +186,7 @@ const PAGE_SCROLLBAR_CSS = `
 
 let mainWin = null;
 let glanceView = null;
+let glanceAttached = false;
 let glanceUrl = "";
 let glanceTitle = "";
 let overlayOpen = false;
@@ -776,13 +777,16 @@ function layoutViews() {
   }
 
   if (glanceView) {
-    try { mainWin.contentView.removeChildView(glanceView); } catch (e) {}
+    if (overlayOpen && glanceAttached) {
+      mainWin.contentView.removeChildView(glanceView);
+      glanceAttached = false;
+    }
     if (!overlayOpen) {
       const gw = Math.min(1060, Math.max(480, Math.round(winW * 0.80)));
       const gh = Math.min(780, Math.max(380, Math.round(winH * 0.80)));
       const gx = Math.round((winW - gw) / 2);
       const gy = Math.round((winH - gh) / 2) + 22;
-      mainWin.contentView.addChildView(glanceView);
+      if (!glanceAttached) { mainWin.contentView.addChildView(glanceView); glanceAttached = true; }
       glanceView.setBounds({ x: gx, y: gy, width: gw, height: gh - 44 });
     }
   }
@@ -1148,7 +1152,7 @@ function activateTab(id) {
   broadcastState(spaceChanged);
 }
 
-function disposeTabView(id) {
+function disposeTabView(id, deferClose = false) {
   const view = views.get(id);
   views.delete(id);
   insertedScrollbarKeys.delete(id);
@@ -1157,7 +1161,11 @@ function disposeTabView(id) {
   }
   if (view) {
     tabsByContentsId.delete(view.contentsId);
-    try { if (!view.webContents.isDestroyed()) view.webContents.close(); } catch (e) {}
+    const destroy = () => {
+      if (!view.webContents.isDestroyed()) view.webContents.close();
+    };
+    if (deferClose) setImmediate(destroy);
+    else destroy();
   }
 }
 
@@ -1170,7 +1178,7 @@ function closeTab(id) {
     state.closedStack.push({ url: tab.url, title: tab.title, spaceId: tab.spaceId, groupId: tab.groupId, favicon: tab.favicon });
     if (state.closedStack.length > 30) state.closedStack.shift();
   }
-  disposeTabView(id);
+  disposeTabView(id, !tab.isPrivate);
   state.tabs.splice(idx, 1);
   if (tab.isPrivate && !state.tabs.some(t => t.isPrivate) && privatePartition) {
     closeGlance();
@@ -1182,8 +1190,9 @@ function closeTab(id) {
   }
   if (state.splitTabId === id) state.splitTabId = null;
   if (state.activeTabId === id) {
-    const remaining = state.tabs.filter(t => !t.pinned && t.spaceId === state.currentSpace);
-    if (remaining.length) { activateTab(remaining[remaining.length - 1].id); return; }
+    const eligible = t => t.spaceId === state.currentSpace;
+    const next = state.tabs.slice(idx).find(eligible) || state.tabs.slice(0, idx).findLast(eligible);
+    if (next) { activateTab(next.id); broadcastState(true); return; }
     createTab("argon://newtab", { active: true }); return;
   }
   layoutViews(); broadcastState(true);
@@ -1300,6 +1309,7 @@ function openGlance(url) {
     const wc = glanceView.webContents;
     attachShortcuts(wc);
     wc.setWindowOpenHandler(({ url: u }) => { if (/^https?:/i.test(u)) wc.loadURL(u).catch(() => {}); return { action: "deny" }; });
+    wc.on("did-fail-load", (_, code, _desc, _url, mainFrame) => { if (mainFrame && code !== -3) { glanceTitle = "Preview could not load"; broadcastState(); } });
     wc.on("page-title-updated", (_, title) => { glanceTitle = title; broadcastState(); });
     wc.on("did-navigate", (_, u) => { glanceUrl = u; broadcastState(); });
   }
@@ -1311,6 +1321,7 @@ function closeGlance() {
   if (!glanceView) return;
   try { mainWin.contentView.removeChildView(glanceView); } catch (e) {}
   try { glanceView.webContents.close(); } catch (e) {}
+  glanceAttached = false;
   glanceView = null; glanceUrl = ""; glanceTitle = "";
   layoutViews(); broadcastState(true);
 }
@@ -2112,12 +2123,13 @@ ipcMain.handle("argon:getPageConfig", (_, host) => ({
 }));
 
 ipcMain.on("argon:glance", (_, url) => openGlance(url));
-ipcMain.on("argon:swipeBack", () => {
-  const tab = getTargetWebTab();
-  if (!tab) return;
-  const v = views.get(tab.id);
-  if (v.webContents.navigationHistory.canGoBack()) v.webContents.navigationHistory.goBack();
-  else if (tab.spawnedFromLink) closeTab(tab.id);
+ipcMain.on("argon:swipeNavigate", (event, direction) => {
+  const tab = tabForWebContentsId(event.sender.id);
+  if (tab?.id !== state.activeTabId && tab?.id !== state.splitTabId) return;
+  if (!tab || overlayOpen || glanceView) return;
+  const history = event.sender.navigationHistory;
+  if (direction === "back" && history.canGoBack()) history.goBack();
+  if (direction === "forward" && history.canGoForward()) history.goForward();
 });
 ipcMain.on("argon:hideSelector", (event, { host, selector }) => {
   if (!host || !selector) return;
