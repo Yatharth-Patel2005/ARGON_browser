@@ -430,7 +430,7 @@ function render() {
   $("updateBanner").hidden = !showUpd;
   if (showUpd) {
     $("updTitle").textContent = upd.downloading ? `Downloading v${upd.latestVersion}... ${upd.progress}%` : `New version v${upd.latestVersion} available`;
-    $("updDownloadBtn").textContent = upd.downloading ? `${upd.progress}%` : (upd.downloadedPath ? "View release" : "View release");
+    $("updDownloadBtn").textContent = upd.downloading ? `${upd.progress}%` : (upd.ready ? "Restart and install" : "Download update");
   }
 
   // Folded rail active Space badge
@@ -1057,7 +1057,7 @@ const SETTINGS_SECTIONS = {
   "About": [
     ["updCheck", "Check for Updates", "Development build — check your fork for updates", "btn", "Check Updates", () => window.argon.checkForUpdates(false)],
     ["ghRepo", "GitHub Repository", "https://github.com/Jaimintrv21/ARGON_browser — Source code, releases & roadmap", "btn", "Open GitHub", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser", { active: true })],
-    ["ghRel", "Download an Argon Dev update", "Open the Windows builds, select a successful run, then download and extract its installer ZIP.", "btn", "Get Windows installer", () => window.argon.createTab("https://github.com/Yatharth-Patel2005/ARGON_browser/actions/workflows/dev-windows.yml?query=is%3Asuccess", { active: true })],
+    ["ghRel", "Install a browser update", "Download the available update. Once ready, select this button again to restart and install.", "btn", "Download / install update", () => window.argon.downloadUpdate()],
     ["reOnboard", "First-run onboarding", "Run the Argon welcome and setup wizard again", "btn", "Run Onboarding", () => openOnboarding()],
     ["", "Argon Browser v0.6.2", "Standalone Chromium browser. Completely isolated from your other browsers — zero registry edits, zero telemetry. MIT License.", "info"]
   ]

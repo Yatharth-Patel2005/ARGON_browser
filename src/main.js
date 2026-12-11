@@ -413,57 +413,60 @@ async function httpGetText(url, timeoutMs = 4000) {
 }
 
 /* GitHub Releases Auto-Update Checker & Installer Downloader */
-function compareVersions(a, b) {
-  const pa = String(a || "0").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
-  const pb = String(b || "0").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
-  const len = Math.max(pa.length, pb.length);
-  for (let i = 0; i < len; i++) {
-    const va = pa[i] || 0, vb = pb[i] || 0;
-    if (va > vb) return 1;
-    if (va < vb) return -1;
-  }
-  return 0;
+let windowsUpdater;
+function getWindowsUpdater() {
+  if (process.platform !== "win32" || !app.isPackaged) return null;
+  if (windowsUpdater) return windowsUpdater;
+  const { autoUpdater } = require("electron-updater");
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.allowPrerelease = true;
+  autoUpdater.channel = "dev";
+  autoUpdater.allowDowngrade = false;
+  autoUpdater.on("update-available", info => {
+    Object.assign(state.updateInfo, { available: true, latestVersion: info.version, dismissed: false });
+    broadcastState(true);
+  });
+  autoUpdater.on("download-progress", progress => {
+    state.updateInfo.progress = Math.round(progress.percent);
+    broadcastState();
+  });
+  autoUpdater.on("update-downloaded", () => {
+    Object.assign(state.updateInfo, { ready: true, downloading: false });
+    broadcastState(true);
+  });
+  autoUpdater.on("error", () => {
+    state.updateInfo.downloading = false;
+    broadcastState(true);
+  });
+  windowsUpdater = autoUpdater;
+  return autoUpdater;
 }
 
 async function checkForUpdates(silent = true) {
+  const updater = getWindowsUpdater();
+  if (!updater) { if (!silent) toast("Updates require the installed Windows app"); return; }
   try {
-    let txt = await httpGetText(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, 5000);
-    let rel = txt ? JSON.parse(txt) : null;
-    if (!rel || !rel.tag_name) {
-      const allTxt = await httpGetText(`https://api.github.com/repos/${GITHUB_REPO}/releases`, 5000);
-      const list = allTxt ? JSON.parse(allTxt) : [];
-      if (Array.isArray(list) && list.length) rel = list[0];
-    }
-    state.updateInfo.checkedAt = Date.now();
-    if (rel && rel.tag_name) {
-      const latest = rel.tag_name.replace(/^v/i, "");
-      const isNewer = compareVersions(latest, APP_VERSION) > 0;
-      const exeAsset = Array.isArray(rel.assets) ? rel.assets.find(a => /\.exe$/i.test(a.name)) : null;
-      state.updateInfo.latestVersion = latest;
-      state.updateInfo.title = rel.name || `Argon Browser v${latest}`;
-      state.updateInfo.notes = String(rel.body || "").slice(0, 600);
-      state.updateInfo.downloadUrl = exeAsset ? exeAsset.browser_download_url : "";
-      state.updateInfo.htmlUrl = rel.html_url || `https://github.com/${GITHUB_REPO}/releases`;
-      state.updateInfo.available = isNewer;
-      if (isNewer) state.updateInfo.dismissed = false;
-      broadcastState(true);
-      if (!silent) {
-        toast(isNewer ? `New version v${latest} available!` : `You are on the latest version (v${APP_VERSION})`);
-      }
-      return state.updateInfo;
-    }
-    if (!silent) toast(`You are on v${APP_VERSION}`);
-  } catch (e) {
-    if (!silent) toast("Could not check GitHub Releases (offline)");
-  }
-  return state.updateInfo;
+    const result = await updater.checkForUpdates();
+    if (!silent) toast(result?.isUpdateAvailable ? "A new Argon Dev update is available" : "You have the latest published Argon Dev version");
+  } catch { if (!silent) toast("Update check failed. Try again later."); }
 }
 
-function downloadUpdateExe() {
-  // Development builds never execute downloaded installers. The fork's release page
-  // is the only supported manual update destination.
-  createTab(`https://github.com/${GITHUB_REPO}/releases`, { active: true });
-  toast("Review the development release before downloading or installing.");
+async function downloadUpdateExe() {
+  const updater = getWindowsUpdater();
+  if (!updater || state.updateInfo.downloading) return;
+  if (state.updateInfo.ready) {
+    const answer = await dialog.showMessageBox(mainWin, { type: "question", buttons: ["Later", "Restart and install"],
+      defaultId: 0, cancelId: 0, message: "Restart Argon Dev to install the update?", detail: "Save any unfinished work before restarting." });
+    if (answer.response === 1) updater.quitAndInstall(false, true);
+    return;
+  }
+  if (!state.updateInfo.available) await checkForUpdates(false);
+  if (!state.updateInfo.available || state.updateInfo.downloading) return;
+  state.updateInfo.downloading = true;
+  broadcastState(true);
+  try { await updater.downloadUpdate(); }
+  catch { state.updateInfo.downloading = false; broadcastState(true); toast("Update download failed. You can retry."); }
 }
 
 function extractCrxOrZip(buf, destDir) {
@@ -2064,8 +2067,8 @@ ipcMain.handle("argon:toggleKeepAwake", (_, host) => {
 });
 
 // Updates
-ipcMain.handle("argon:checkForUpdates", (_, silent) => checkForUpdates(!!silent));
-ipcMain.handle("argon:downloadUpdate", () => downloadUpdateExe());
+ipcMain.handle("argon:checkForUpdates", (event, silent) => { if (event.sender === mainWin?.webContents && event.senderFrame === event.sender.mainFrame) return checkForUpdates(!!silent); });
+ipcMain.handle("argon:downloadUpdate", event => { if (event.sender === mainWin?.webContents && event.senderFrame === event.sender.mainFrame) return downloadUpdateExe(); });
 ipcMain.handle("argon:dismissUpdate", () => { state.updateInfo.dismissed = true; broadcastState(true); });
 
 function applySettingEffects(k, v) {

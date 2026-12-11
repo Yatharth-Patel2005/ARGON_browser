@@ -1,7 +1,7 @@
 name: Argon Dev Windows validation
 on:
   push:
-    branches: ["dev/v0.6.2", "fix/private-session-hardening", "feat/sidebar-workflows", "feat/session-workflows", "fix/windows-polish"]
+    branches: ["dev/v0.6.2", "fix/private-session-hardening", "feat/sidebar-workflows", "feat/session-workflows", "fix/windows-polish", "feat/direct-updates"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,5 +35,31 @@ jobs:
           path: |
             dist/ArgonDev-Setup-*.exe
             dist/SHA256.txt
+            dist/*.yml
+            dist/*.blockmap
           if-no-files-found: error
           retention-days: 7
+
+  release:
+    needs: build
+    if: github.repository == 'Yatharth-Patel2005/ARGON_browser' && github.ref == 'refs/heads/feat/direct-updates'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ArgonDev-Windows
+          path: dist
+      - name: Publish versioned Windows update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files=(dist/ArgonDev-Setup-*.exe)
+          test "${#files[@]}" -eq 1
+          version="${files[0]#dist/ArgonDev-Setup-}"
+          version="${version%.exe}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$ ]]
+          if [[ ! -f dist/dev.yml ]]; then cp dist/latest.yml dist/dev.yml; fi
+          gh release create "v$version" "${files[0]}" dist/dev.yml dist/*.blockmap dist/SHA256.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Argon Dev $version" --notes "Unsigned Windows development build. Includes the in-app updater."

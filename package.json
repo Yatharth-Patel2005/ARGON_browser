@@ -1,6 +1,6 @@
 {
   "name": "argon-browser-dev",
-  "version": "0.6.2-dev.5",
+  "version": "0.6.2-dev.6",
   "description": "Argon v0.6.2 — Standalone Chromium browser with 3-mode sidebar (Liquid Glass, Clean Translucent, Solid Color), multi-layer Ad & Cookie Consent Blocker, smooth YouTube ad skipping, built-in PDF Viewer, and ultra-low RAM. — independent contributor development build.",
   "main": "src/main.js",
   "scripts": {
@@ -35,6 +35,15 @@
       "shortcutName": "Argon Dev",
       "uninstallDisplayName": "Argon Dev",
       "deleteAppDataOnUninstall": false
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Yatharth-Patel2005",
+      "repo": "ARGON_browser",
+      "channel": "dev"
     }
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }
