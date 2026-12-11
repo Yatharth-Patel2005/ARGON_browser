@@ -1,0 +1,53 @@
+name: Compact Windows installer
+on:
+  push:
+    branches: [build/compact-installer]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.repository == 'Yatharth-Patel2005/ARGON_browser'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.6.2-dev.6
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - name: Build full offline x64 installer with solid compression
+        shell: pwsh
+        run: |
+          npx --no-install electron-builder --win nsis --x64 --publish never -c.nsis.differentialPackage=false -c.compression=maximum
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $file = Get-Item dist/ArgonDev-Setup-0.6.2-dev.6.exe
+          Write-Output "Installer bytes: $($file.Length)"
+          if ($file.Length -ge 100000000) { throw "Installer exceeds download budget" }
+          $out = "ArgonDev-Compact-0.6.2-dev.6-x64.exe"
+          Move-Item $file.FullName $out
+          $hash = (Get-FileHash $out -Algorithm SHA256).Hash
+          "$hash  $out" | Out-File "$out.sha256" -Encoding ascii
+          "Offline installer: $((Get-Item $out).Length) bytes" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compact-windows
+          path: ArgonDev-Compact-*
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: compact-windows
+          path: dist
+      - name: Add compact installer to the existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v0.6.2-dev.6 dist/ArgonDev-Compact-* --repo "$GITHUB_REPOSITORY"
