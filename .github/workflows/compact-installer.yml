@@ -23,7 +23,9 @@ jobs:
       - name: Build full offline x64 installer with solid compression
         shell: pwsh
         run: |
-          npx --no-install electron-builder --win nsis --x64 --publish never -c.nsis.differentialPackage=false -c.compression=maximum
+          npm pkg set --json build.nsis.differentialPackage=false
+          npm pkg set build.compression=maximum
+          npx --no-install electron-builder --win nsis --x64 --publish never
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $file = Get-Item dist/ArgonDev-Setup-0.6.2-dev.6.exe
           Write-Output "Installer bytes: $($file.Length)"
