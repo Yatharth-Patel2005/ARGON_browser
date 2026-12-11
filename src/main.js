@@ -1999,7 +1999,7 @@ ipcMain.handle("argon:downloadAction", (event, id, action) => {
   if (action === "reveal" && d.state === "completed" && d.savePath) shell.showItemInFolder(d.savePath);
   broadcastState(true);
 });
-ipcMain.handle("argon:clearDownloads", () => { const priv = !!state.tabs.find(t => t.id === state.activeTabId)?.isPrivate; state.downloads = state.downloads.filter(d => d.private !== priv || downloadItems.has(d.id)); savePersisted(true); broadcastState(true); });
+ipcMain.handle("argon:clearDownloads", () => { const priv = !!state.tabs.find(t => t.id === state.activeTabId)?.isPrivate; state.downloads = state.downloads.filter(d => !!d.private !== priv || downloadItems.has(d.id)); savePersisted(true); broadcastState(true); });
 ipcMain.handle("argon:openDownload", (_, p) => { if (p) shell.openPath(p); });
 ipcMain.handle("argon:showDownload", (_, p) => { if (p) shell.showItemInFolder(p); });
 ipcMain.handle("argon:openChromeWebStore", () => createTab("https://chromewebstore.google.com/", { active: true }));

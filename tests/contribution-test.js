@@ -104,3 +104,13 @@ scroll(-150, {ctrlKey:true});
 scroll(-150, {deltaY:170});
 assert.deepEqual(gestures, ["back", "forward"]);
 console.log("Precision touchpad deltas, momentum, pinch and vertical scrolling checks passed");
+
+const downloadsContext = vm.createContext({
+  state: {activeTabId: 1, tabs: [{id: 1}], downloads: [
+    {id:"legacy"}, {id:"active"}, {id:"private", private:true}
+  ]},
+  downloadItems: new Map([["active", {}]]), savePersisted() {}, broadcastState() {},
+  ipcMain: {handle(_, handler) { handler(); }}
+});
+vm.runInContext(main.split("\n").find(line => line.startsWith('ipcMain.handle("argon:clearDownloads"')), downloadsContext);
+assert.deepEqual(Array.from(downloadsContext.state.downloads, item => item.id), ["active","private"]);
