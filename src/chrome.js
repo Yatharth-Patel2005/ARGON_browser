@@ -1565,8 +1565,9 @@ async function renderPalette(q) {
     }, 150);
   }
 }
+const PALETTE_RESULT_LIMIT = 36;
 function paintPalette() {
-  $("plist").replaceChildren(...items.slice(0, 36).map((it, i) => {
+  $("plist").replaceChildren(...items.slice(0, PALETTE_RESULT_LIMIT).map((it, i) => {
     const r = mk("div", "prow" + (i === sel ? " sel" : ""));
     r.append(mk("span", "", it.l), mk("span", "", it.h));
     r.onclick = () => { closeModals(); it.run(); }; return r;
@@ -1574,7 +1575,7 @@ function paintPalette() {
 }
 $("pin").oninput = e => renderPalette(e.target.value);
 $("pin").onkeydown = e => {
-  if (e.key === "ArrowDown") { sel = Math.min(sel + 1, items.length - 1); paintPalette(); e.preventDefault(); }
+  if (e.key === "ArrowDown") { sel = Math.max(0, Math.min(sel + 1, items.length - 1, PALETTE_RESULT_LIMIT - 1)); paintPalette(); e.preventDefault(); }
   else if (e.key === "ArrowUp") { sel = Math.max(sel - 1, 0); paintPalette(); e.preventDefault(); }
   else if (e.key === "Enter" && items[sel]) { const it = items[sel]; closeModals(); it.run(); }
   else if (e.key === "Escape") closeModals();

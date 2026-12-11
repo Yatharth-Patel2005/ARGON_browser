@@ -114,3 +114,11 @@ const downloadsContext = vm.createContext({
 });
 vm.runInContext(main.split("\n").find(line => line.startsWith('ipcMain.handle("argon:clearDownloads"')), downloadsContext);
 assert.deepEqual(Array.from(downloadsContext.state.downloads, item => item.id), ["active","private"]);
+
+const paletteInput = {};
+const paletteContext = vm.createContext({
+  $: () => paletteInput, items: Array(50).fill({}), sel: 35, PALETTE_RESULT_LIMIT: 36, paintPalette() {}
+});
+vm.runInContext(extract(chrome, '$("pin").onkeydown =', '\n};') + '\n};', paletteContext);
+paletteInput.onkeydown({key:"ArrowDown", preventDefault() {}});
+assert.equal(paletteContext.sel, 35);
