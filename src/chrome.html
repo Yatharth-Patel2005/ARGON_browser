@@ -221,11 +221,11 @@
 
 <!-- Floating Find on Page Bar -->
 <div class="find-bar" id="findBar" hidden>
-  <input class="find-input" id="findInput" placeholder="Find on page...">
-  <span class="find-count" id="findCount"></span>
-  <button class="icon-btn sm" id="findPrev" title="Previous">&#x25B2;</button>
-  <button class="icon-btn sm" id="findNext" title="Next">&#x25BC;</button>
-  <button class="icon-btn sm" id="findClose" title="Close">&#x2715;</button>
+  <input class="find-input" id="findInput" aria-label="Find on page" placeholder="Find on page...">
+  <span class="find-count" id="findCount" role="status" aria-atomic="true"></span>
+  <button class="icon-btn sm" id="findPrev" aria-label="Previous match" title="Previous">&#x25B2;</button>
+  <button class="icon-btn sm" id="findNext" aria-label="Next match" title="Next">&#x25BC;</button>
+  <button class="icon-btn sm" id="findClose" aria-label="Close find bar" title="Close">&#x2715;</button>
 </div>
 
 <!-- Drawer Panel (Bookmarks / History / Downloads) -->
