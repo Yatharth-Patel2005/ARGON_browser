@@ -144,9 +144,9 @@
               <button class="active" data-m="native">Native PDF</button>
               <button data-m="sanai">SAN AI Font</button>
             </div>
-            <button class="icon-btn sm" id="pdfZoomOut" title="Zoom Out">&#x2212;</button>
-            <span class="pdf-zoom-lbl" id="pdfZoomLbl">100%</span>
-            <button class="icon-btn sm" id="pdfZoomIn" title="Zoom In">+</button>
+            <button class="icon-btn sm" id="pdfZoomOut" aria-label="Zoom out" title="Zoom Out">&#x2212;</button>
+            <span class="pdf-zoom-lbl" id="pdfZoomLbl" role="status">100%</span>
+            <button class="icon-btn sm" id="pdfZoomIn" aria-label="Zoom in" title="Zoom In">+</button>
             <button class="icon-btn sm" id="pdfRotate" title="Rotate 90°"></button>
             <button class="icon-btn sm" id="pdfDark" title="Invert / Dark PDF"></button>
           </div>
@@ -156,7 +156,7 @@
           </div>
         </div>
         <div class="pdf-stage" id="pdfStage">
-          <iframe class="pdf-frame" id="pdfFrame"></iframe>
+          <iframe class="pdf-frame" id="pdfFrame" title="PDF document"></iframe>
           <div class="pdf-sanai" id="pdfSanAi" hidden>
             <div class="sanai-controls">
               <div class="seg" id="sanaiPaperSeg">
