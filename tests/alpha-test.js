@@ -38,5 +38,26 @@ test("v0.6.0 features verified (PDF SAN AI, Fullscreen, Ad Blocker, Sidebar Book
   assert(js.includes("SHORTCUT_CATEGORIES") && js.includes("https://github.com/Jaimintrv21/ARGON_browser"), "Missing redesigned shortcuts or GitHub About link");
 });
 
+test("Browser inputs have persistent accessible names", () => {
+  const html = fs.readFileSync(path.join(ROOT, "src/chrome.html"), "utf8");
+  const inputs = html.match(/<input\b[^>]*>/gi) || [];
+  assert(inputs.length > 0, "No inputs found");
+  for (const input of inputs) {
+    assert(/\baria-label="[^"]*[^"\s][^"]*"/.test(input), "Missing input label in " + input);
+  }
+});
+
+test("Dialog headings resolve and result counters expose status updates", () => {
+  const html = fs.readFileSync(path.join(ROOT, "src/chrome.html"), "utf8");
+  const tags = html.match(/<[^!\/][^>]*>/g) || [];
+  for (const id of ["spaceDialogTitle", "folderDialogTitle"]) {
+    assert(tags.some(tag => tag.includes('role="dialog"') && tag.includes('aria-labelledby="' + id + '"')), "Missing dialog reference to " + id);
+    assert(tags.filter(tag => tag.includes('id="' + id + '"')).length === 1, "Expected one heading for " + id);
+  }
+  for (const id of ["findCount", "pdfZoomLbl"]) {
+    assert(tags.some(tag => tag.includes('id="' + id + '"') && tag.includes('role="status"')), "Missing status role for " + id);
+  }
+});
+
 console.log(`\nResults: ${passed} passed, ${failed} failed.\n`);
 if (failed > 0) process.exit(1);
