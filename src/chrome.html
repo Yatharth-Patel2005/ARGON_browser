@@ -263,18 +263,18 @@
 
 <!-- New / Edit Space Dialog -->
 <div class="backdrop" id="spaceBack">
-  <div class="card" style="max-width:410px;padding:18px">
+  <div role="dialog" aria-labelledby="spaceDialogTitle" class="card" style="max-width:410px;padding:18px">
     <h3 id="spaceDialogTitle" style="margin-bottom:12px;font-size:15px">New Space</h3>
     <div style="display:flex;gap:8px;margin-bottom:10px">
-      <input class="field" id="spaceEmoji" placeholder="Emoji" value="⚡" maxlength="4" style="width:68px;text-align:center;font-size:16px">
-      <input class="field" id="spaceName" placeholder="Space name" style="flex:1">
+      <input class="field" id="spaceEmoji" aria-label="Space emoji" placeholder="Emoji" value="⚡" maxlength="4" style="width:68px;text-align:center;font-size:16px">
+      <input class="field" id="spaceName" aria-label="Space name" placeholder="Space name" style="flex:1">
     </div>
     <div class="emoji-row" id="spaceEmojiQuick" style="margin-bottom:12px"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
       <span style="font-size:12px;color:var(--text-muted)">Space color</span>
       <div style="display:flex;align-items:center;gap:8px">
         <div class="color-row" id="spaceColors"></div>
-        <input type="color" id="spaceColorWheel" value="#3b82f6" class="color-wheel" title="Pick any color">
+        <input type="color" id="spaceColorWheel" aria-label="Space color" value="#3b82f6" class="color-wheel" title="Pick any color">
       </div>
     </div>
     <div class="seg" id="spaceSeg" style="width:100%;margin-bottom:12px">
@@ -287,10 +287,10 @@
 
 <!-- New Folder / Tab Group Dialog -->
 <div class="backdrop" id="folderBack">
-  <div class="card" style="max-width:390px;padding:18px">
+  <div role="dialog" aria-labelledby="folderDialogTitle" class="card" style="max-width:390px;padding:18px">
     <h3 id="folderDialogTitle" style="margin-bottom:10px;font-size:14px">New Pin Folder</h3>
-    <input class="field" id="folderName" placeholder="Folder name" style="margin-bottom:10px">
-    <input class="field" id="folderFeed" placeholder="Optional RSS / Atom feed URL (for Live Folder)" style="margin-bottom:12px">
+    <input class="field" id="folderName" aria-label="Folder name" placeholder="Folder name" style="margin-bottom:10px">
+    <input class="field" id="folderFeed" aria-label="Optional RSS or Atom feed URL" placeholder="Optional RSS / Atom feed URL (for Live Folder)" style="margin-bottom:12px">
     <button class="chip-btn active" id="folderOk" style="width:100%">Create</button>
   </div>
 </div>
