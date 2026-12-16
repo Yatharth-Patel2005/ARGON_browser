@@ -20,19 +20,21 @@ corrupt[corrupt.length-1]++;
 assert.throws(()=>verifyCrx3(corrupt,id));
 assert.throws(()=>verifyCrx3(pkg,"a".repeat(32)));
 
+const {compareVersions} = require("../src/services/extensions-manager");
+
 async function test() {
   let start, daily, installs=0, offline=false, downloads=0;
-  const rec={id,storeId:id,path:path.join("extensions",id),enabled:true,version:"1"};
+  const rec={id,storeId:id,path:path.join("extensions",id),enabled:true,version:"1.9"};
   const ctx={state:{extensionMeta:{[id]:rec},settings:{}},extDir:"extensions",
     mainWin:{isDestroyed:()=>false,once(){}}};
   const env={path,require:x=>x.includes("builtin-update")?{verifyCrx3}:require(x),
     console:{warn(){},time(){},timeEnd(){}},fs:{promises:{rm:async()=>{}},existsSync:()=>true},
     setTimeout:fn=>{start=fn;},setInterval:(fn,n)=>{assert.equal(n,86400000);daily=fn;return 1;},
-    extMgr:{PREINSTALLED_EXTENSIONS:[{id}],compareVersions:(a,b)=>Number(a)-Number(b),
-      buildCrxDownloadUrl:()=>"",inspectExtensionManifest:()=>({ok:true,version:"2",permissions:[],hostPermissions:[]})},
-    checkCrxRedirectVersion:async()=>offline?"":"2",httpGetBuffer:async()=>{downloads++;if(offline) throw Error("offline");return pkg;},
+    extMgr:{PREINSTALLED_EXTENSIONS:[{id}],compareVersions,
+      buildCrxDownloadUrl:()=>"",inspectExtensionManifest:()=>({ok:true,version:"1.10",permissions:[],hostPermissions:[]})},
+    checkCrxRedirectVersion:async()=>offline?"":"1.10",httpGetBuffer:async()=>{downloads++;if(offline) throw Error("offline");return pkg;},
     extractCrxOrZip(){},stagedExtensions:new Map(),withContext:(_,fn)=>fn(),
-    confirmStagedExtension:async()=>{installs++;rec.version="2";return {ok:true};}};
+    confirmStagedExtension:async()=>{installs++;rec.version="1.10";return {ok:true};}};
   vm.runInNewContext(main.slice(main.indexOf("async function updateBuiltins"),main.indexOf("async function checkExtensionUpdates")),env);
   env.scheduleBuiltinUpdates(ctx);
   await start(); await daily();
