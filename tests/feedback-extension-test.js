@@ -90,6 +90,14 @@ async function test() {
     }});
   env.extMgr.computeAnchoredPopupBounds=()=>({});
   vm.runInNewContext(main.slice(main.indexOf("function closeActiveExtPopup"),main.indexOf("function launchWebAppWindow")),env);
+  env.state.tabs=[{id:1,isPrivate:true}];
+  env.state.activeTabId=1;
+  assert.equal(env.openExtensionPopupWindow(id).ok,false);
+  assert.equal(shown,0);
+  assert.equal(url,"");
+  assert.match(notice,/private tabs/i);
+  notice="";
+  env.state.tabs[0].isPrivate=false;
   env.openExtensionPopupWindow(id);
   assert.equal(shown,1);assert.match(decodeURIComponent(url),/Loading extension/);
   await Promise.resolve();timeout();await Promise.resolve();
