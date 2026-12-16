@@ -41,6 +41,22 @@ async function test() {
   assert.equal(installs,1);assert.equal(downloads,1);
   offline=true;await daily();assert.equal(downloads,2);assert.equal(installs,1);
   ctx.state.settings.autoUpdateExtensions=false;await daily();assert.equal(downloads,2);
+  // A valid signature alone cannot authorize new API or site access.
+  ctx.state.settings.autoUpdateExtensions=true;
+  offline=false;
+  rec.version="1.9";
+  const originalManifest=env.extMgr.inspectExtensionManifest;
+  for (const extra of [{permissions:["tabs"]},{hostPermissions:["https://example.org/*"]}]) {
+    const before=downloads;
+    env.extMgr.inspectExtensionManifest=()=>({...originalManifest(),...extra});
+    await daily();
+    assert.equal(downloads,before+1);
+    assert.equal(installs,1);
+    assert.equal(env.stagedExtensions.size,0);
+    assert.equal(rec.version,"1.9");
+  }
+  env.extMgr.inspectExtensionManifest=originalManifest;
+
   let shown=0,timeout,notice="",url="";
   const wc=Object.assign(new EventEmitter(),{stop(){}});
   Object.assign(rec,{popup:"popup.html"});
