@@ -57,6 +57,23 @@ async function test() {
   }
   env.extMgr.inspectExtensionManifest=originalManifest;
 
+  // Hold the first download open while a second scheduled check fires.
+  const beforeOverlap=downloads;
+  const originalDownload=env.httpGetBuffer;
+  let release;
+  const pending=new Promise(resolve=>{release=resolve;});
+  env.httpGetBuffer=async()=>{downloads++;return pending;};
+  const first=daily();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(downloads,beforeOverlap+1);
+  const second=daily();
+  release(pkg);
+  await Promise.all([first,second]);
+  assert.equal(downloads,beforeOverlap+1);
+  assert.equal(installs,2);
+  assert.equal(ctx.updatingBuiltins,false);
+  env.httpGetBuffer=originalDownload;
+
   let shown=0,timeout,notice="",url="";
   const wc=Object.assign(new EventEmitter(),{stop(){}});
   Object.assign(rec,{popup:"popup.html"});
